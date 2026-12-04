@@ -1,0 +1,27 @@
+diff --git a/app.go b/app.go
+--- a/app.go
++++ b/app.go
+@@ -966,6 +966,9 @@ func (a *App) windowCloseEvent(event *platform.Event) {
+ 	}
+ 
+ 	if !w.safeOnClose() {
++		if pending, ok := w.platWindow.(interface{ CancelClose() }); ok {
++			pending.CancelClose()
++		}
+ 		return
+ 	}
+ 
+diff --git a/internal/platform/platform_windows.go b/internal/platform/platform_windows.go
+--- a/internal/platform/platform_windows.go
++++ b/internal/platform/platform_windows.go
+@@ -932,6 +932,10 @@ func (w *win32Window) PrepareFrame() PrepareFrameResult {
+ 
+ func (w *win32Window) ShouldClose() bool { return w.shouldClose }
+ 
++// CancelClose clears the WM_CLOSE flag after the app vetoes the close request.
++// Otherwise the native loop exits when it next checks ShouldClose.
++func (w *win32Window) CancelClose() { w.shouldClose = false }
++
+ func (w *win32Window) SetTitle(title string) {
+ 	if titlePtr, err := windows.UTF16PtrFromString(title); err == nil {
+ 		procSetWindowTextW := user32.NewProc("SetWindowTextW")

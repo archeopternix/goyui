@@ -1,2 +1,4 @@
 # goyui
-GoYUI is a lightweight declarative desktop application framework inspired by Thinlet. It uses method chaining and ordinary Go functions for composition. GoGPU/UI supplies widgets, layout, rendering and input. Optional YAML and JSON adapters are provided as well
+GoYUI is a native Go desktop UI project inspired by Thinlet. It uses method chaining and ordinary Go functions for composition. GoGPU/UI supplies widgets, layout, rendering and input.
+
+[GoYUI Studio](examples/showcase/README.md) demonstrates the first native controls, layout and background-job workflows. The [backend feasibility report](docs/backend-capabilities.md) records the verified GoGPU capabilities on Windows.
