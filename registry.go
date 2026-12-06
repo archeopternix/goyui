@@ -116,15 +116,16 @@ func (c WidgetCatalog) Specs() []widgetspec.Spec {
 	return specs
 }
 
-// RegisterBuiltins adds descriptors for GoYUI's public native widgets.
+func builtin(id, name, category, summary, example string) widgetspec.Spec {
+	constructor, _, _ := strings.Cut(strings.TrimPrefix(example, "yui."), "(")
+	return widgetspec.Spec{ID: id, Name: name, Category: category, Summary: summary,
+		Package: "github.com/archeopternix/goyui", Constructor: constructor, Example: example,
+		License: "MIT", SourceURL: "https://github.com/archeopternix/goyui",
+		Lifecycle: "Create and update widgets on the UI thread. Widget subscriptions are released on unmount."}
+}
+
+// RegisterBuiltins adds descriptors for GoYUI's core widgets and general components.
 func RegisterBuiltins(r *WidgetRegistry) error {
-	builtin := func(id, name, category, summary, example string) widgetspec.Spec {
-		constructor, _, _ := strings.Cut(strings.TrimPrefix(example, "yui."), "(")
-		return widgetspec.Spec{ID: id, Name: name, Category: category, Summary: summary,
-			Package: "github.com/archeopternix/goyui", Constructor: constructor, Example: example,
-			License: "MIT", SourceURL: "https://github.com/archeopternix/goyui",
-			Lifecycle: "Create and update widgets on the UI thread. Widget subscriptions are released on unmount."}
-	}
 	filePicker := builtin("filepicker", "File picker", "Components", "Select and validate a single input file.", `yui.FilePicker(app, "Choose input", path, ".txt").Button()`)
 	directoryPicker := builtin("directorypicker", "Directory picker", "Components", "Select a single directory.", `yui.DirectoryPicker(app, "Choose folder", path).Button()`)
 	filePicker.Limitations = "Native picker calls are enabled on Windows and macOS."

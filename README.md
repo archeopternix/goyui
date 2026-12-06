@@ -51,8 +51,18 @@ go run ./examples/extensions -catalog
 go run ./examples/extensions -describe example.counter-panel
 ```
 
+## Optional business and media widgets
+
+The public API includes 20 business widgets for typed forms, validation, lookup, editable data and Kanban, and 11 media widgets for image workflows, timelines, waveforms and playback controls. Call `RegisterBusinessWidgets` or `RegisterMediaWidgets` to include their descriptors in a catalog. GoYUI Studio includes both inventories in its Widget registry page.
+
+`DecimalField` and `CurrencyField` use exact decimal values with a dot or comma separator. `PercentageField` uses percentage points. Date fields use calendar dates without time zones. Keep password values out of application logs.
+
+Use `DecodeImage`, `ImageHistogram`, `AdjustImage`, and `ReadWaveform` with explicit resource limits. `AudioPlayer` and `VideoPlayer` take a host-provided `MediaTransport` for decoding and output. GoYUI provides transport controls and video frame rendering.
+
 ## Native verification
 
 The base workflow was exercised on Windows amd64 with Go 1.27.3, patched GoGPU v0.54.1, GoGPU/UI v0.1.55, and Vulkan. File Job opened the native file and folder dialogs, accepted a native file-drop message, rejected an unsupported extension, simulated a run, recovered from an injected failure, cancelled through its Cancel button and native close guard, and removed its temporary log on exit.
 
 The Windows checks also covered picker cancellation, Unicode editing and programmatic reset, exact clipboard text across CRLF and UTF-8 page boundaries, the 4 MiB whole-log copy limit, log truncation, subscription disposal on root replacement, and native extension mounting and unmounting. CGO-disabled builds passed for Windows amd64, Linux amd64, and macOS arm64. Linux and macOS GUI behavior, Explorer drag gestures, high-DPI interactions, and screen-reader announcements remain unverified.
+
+The optional inventory was exercised on Windows with validated form submission, password masking, lookup, a Kanban drop, calendar navigation, typed table edits, image cropping, waveform rendering, and playback controls using a sample transport.

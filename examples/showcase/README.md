@@ -18,7 +18,7 @@ The command builds with CGO disabled and applies the [Windows close-veto patch](
 
 The Overview derives coverage from the demo and shell declarations. The catalog contains 51 demonstrations across the 52 IDs in the v1.5 inventory. TitleBar remains planned because Studio's current GoYUI runtime has a single UI window surface. YAML and JSON previews and schema export depend on optional declarative tooling.
 
-The Documentation tab reads descriptions, Fluent examples, properties, events, and limitations from the native widget registry. Overview documentation also includes the shell. LogPreview links to LogViewer. Widget registry provides a searchable table and category tree with native Markdown documentation and inert external links.
+The Documentation tab reads descriptions, Fluent examples, properties, events, and limitations from the native widget registry. Overview documentation also includes the shell. LogPreview links to LogViewer. Widget registry provides a searchable table and category tree with native Markdown documentation and inert external links. It includes the optional Business and Media descriptors alongside the core catalog.
 
 Input controls includes a multiline notes field. Edit or paste several lines and use Reset to restore the initial text.
 

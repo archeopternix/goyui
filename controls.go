@@ -147,10 +147,14 @@ type textFieldSpec struct {
 	value              Value[string]
 	onChange, onSubmit func(string)
 	validate           func(string) string
+	validateInput      func(string) string
 	maxLength          int
 	disabled           func() bool
 	focus              *FocusHandle
 	hideLabel          bool
+	inputType          textfield.InputType
+	applyValue         func(string)
+	watch              func() widget.Unbinder
 }
 
 // FocusHandle targets a mounted text field without exposing the native widget.
@@ -228,6 +232,28 @@ func (b *TextFieldBuilder) Validate(fn func(string) string) *TextFieldBuilder {
 	return b
 }
 
+// ValidationError reports the current bound text's validation result.
+func (b *TextFieldBuilder) ValidationError() error {
+	if b.spec.value != nil {
+		if message := b.spec.validationMessage(b.spec.value.Get()); message != "" {
+			return errors.New(message)
+		}
+	}
+	return nil
+}
+
+func (s textFieldSpec) validationMessage(text string) string {
+	if s.validateInput != nil {
+		if message := s.validateInput(text); message != "" {
+			return message
+		}
+	}
+	if s.validate != nil {
+		return s.validate(text)
+	}
+	return ""
+}
+
 // Build snapshots the field configuration, retaining any shared value.
 func (b *TextFieldBuilder) Build() (Node, error) {
 	if b == nil {
@@ -242,17 +268,27 @@ func (b *TextFieldBuilder) Build() (Node, error) {
 func (s textFieldSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget {
 	options := []textfield.Option{
 		textfield.A11yLabel(s.label), textfield.Placeholder(s.placeholder), textfield.ValueSignal(s.value),
-		textfield.OnChange(s.onChange), textfield.PainterOpt(p.field), textfield.MaxLength(s.maxLength),
+		textfield.InputTypeOpt(s.inputType), textfield.PainterOpt(p.field), textfield.MaxLength(s.maxLength),
+	}
+	if s.applyValue != nil || s.onChange != nil {
+		options = append(options, textfield.OnChange(func(text string) {
+			if s.applyValue != nil && s.validationMessage(text) == "" {
+				s.applyValue(text)
+			}
+			if s.onChange != nil {
+				s.onChange(text)
+			}
+		}))
 	}
 	if s.disabled != nil {
 		options = append(options, textfield.DisabledFn(s.disabled))
 	}
-	if s.validate != nil {
-		options = append(options, textfield.Validation(s.validate))
+	if s.validate != nil || s.validateInput != nil {
+		options = append(options, textfield.Validation(s.validationMessage))
 	}
 	if s.onSubmit != nil {
 		options = append(options, textfield.OnSubmit(func(value string) {
-			if s.validate == nil || s.validate(value) == "" {
+			if s.validationMessage(value) == "" {
 				s.onSubmit(value)
 			}
 		}))
@@ -261,8 +297,12 @@ func (s textFieldSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget
 	if s.focus != nil {
 		s.focus.target = field
 	}
-	if s.hideLabel || s.label == "" {
-		return field
+	var content widget.Widget = field
+	if !s.hideLabel && s.label != "" {
+		content = primitives.VBox(primitives.Text(s.label), field).Gap(4).CrossAlign(primitives.CrossAxisStretch)
 	}
-	return primitives.VBox(primitives.Text(s.label), field).Gap(4).CrossAlign(primitives.CrossAxisStretch)
+	if s.watch != nil {
+		return &mountedPane{Pane: Slot(content), watch: func(*Pane, widget.Context) widget.Unbinder { return s.watch() }}
+	}
+	return content
 }

@@ -67,6 +67,12 @@ func newStudio(ctx context.Context) (*studio, error) {
 	if err := yui.RegisterBuiltins(&registry); err != nil {
 		return nil, fmt.Errorf("register native widgets: %w", err)
 	}
+	if err := yui.RegisterBusinessWidgets(&registry); err != nil {
+		return nil, fmt.Errorf("register business widgets: %w", err)
+	}
+	if err := yui.RegisterMediaWidgets(&registry); err != nil {
+		return nil, fmt.Errorf("register media widgets: %w", err)
+	}
 	s := &studio{
 		ctx: ctx, app: yui.NewDesktop("GoYUI Studio", 1440, 900, 900, 650), artwork: art,
 		page: yui.NewValue(overviewID), navSelection: yui.NewValue(overviewID), search: yui.NewValue(""), message: yui.NewValue(""),

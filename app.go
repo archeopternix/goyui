@@ -19,6 +19,9 @@ import (
 // Value is an observable value usable by native widget bindings.
 type Value[T any] = state.Signal[T]
 
+// ReadonlyValue is an observable value without a mutation API.
+type ReadonlyValue[T any] = state.ReadonlySignal[T]
+
 // NewValue creates an observable value initialized to initial.
 func NewValue[T any](initial T) Value[T] { return state.NewSignal(initial) }
 
