@@ -3,6 +3,7 @@ package yui
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/gogpu/ui/core/button"
 	"github.com/gogpu/ui/core/textfield"
@@ -167,6 +168,13 @@ func (h *FocusHandle) Focus(app *App) {
 	}
 }
 
+// FocusIn focuses the mounted field using the current widget context.
+func (h *FocusHandle) FocusIn(ctx widget.Context) {
+	if ctx != nil && h.target != nil && h.target.IsMounted() {
+		ctx.RequestFocus(h.target)
+	}
+}
+
 // TextField creates a text field with a visible and accessible label.
 func TextField(label string) *TextFieldBuilder {
 	return &TextFieldBuilder{spec: textFieldSpec{label: label}}
@@ -205,6 +213,38 @@ func (b *TextFieldBuilder) DisabledWhen(fn func() bool) *TextFieldBuilder {
 // FocusWith associates a keyboard focus handle with this field.
 func (b *TextFieldBuilder) FocusWith(handle *FocusHandle) *TextFieldBuilder {
 	b.spec.focus = handle
+	return b
+}
+
+// FocusHandle returns the existing handle or associates one with the field.
+func (b *TextFieldBuilder) FocusHandle() *FocusHandle {
+	if b.spec.focus == nil {
+		b.spec.focus = &FocusHandle{}
+	}
+	return b.spec.focus
+}
+
+// HasText reports whether the bound draft contains non-whitespace input.
+func (b *TextFieldBuilder) HasText() bool {
+	return b.spec.value != nil && strings.TrimSpace(b.spec.value.Get()) != ""
+}
+
+// SetText sets the bound draft without running the field's edit callback.
+func (b *TextFieldBuilder) SetText(text string) {
+	if b.spec.value != nil {
+		b.spec.value.Set(text)
+	}
+}
+
+// Masked hides characters on screen and from accessibility value reporting.
+func (b *TextFieldBuilder) Masked() *TextFieldBuilder {
+	b.spec.inputType = textfield.TypePassword
+	return b
+}
+
+// EmailInput gives the field the native email input type.
+func (b *TextFieldBuilder) EmailInput() *TextFieldBuilder {
+	b.spec.inputType = textfield.TypeEmail
 	return b
 }
 

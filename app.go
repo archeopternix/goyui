@@ -1,4 +1,3 @@
-// Package yui provides GoYUI's native desktop runtime and Fluent Go builders.
 package yui
 
 import (

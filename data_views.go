@@ -59,3 +59,22 @@ func (g *liveGrid) Mount(ctx widget.Context) {
 	stop := g.rows.SubscribeForever(func(_ []string) { g.InvalidateData(); g.MarkNeedsLayout(); ctx.Invalidate() })
 	g.AddBinding(unsubscribeBinding(stop))
 }
+
+// GridCells displays a fixed number of virtual cells built from components.
+func GridCells(label string, count, width, height int, selected Value[int], cell func(int) Component, onSelect func(int)) Component {
+	return nativeFactory(func(p painters) widget.Widget {
+		return gridview.New(gridview.ItemCount(count), gridview.ItemSize(float32(width), float32(height)),
+			gridview.ColumnsAuto(true), gridview.Gap(8), gridview.A11yLabel(label),
+			gridview.SelectionModeOpt(gridview.SelectionSingle), gridview.SelectedIndexSignal(selected), gridview.OnSelectionChange(onSelect),
+			gridview.BuildCell(func(index int, _ gridview.CellContext) widget.Widget {
+				if index < 0 || index >= count || cell == nil {
+					return primitives.Text("")
+				}
+				child, err := buildContent(cell(index), p)
+				if err != nil {
+					return primitives.Text(err.Error())
+				}
+				return child
+			}), gridview.PainterOpt(material3.GridViewPainter{Theme: p.material}))
+	})
+}

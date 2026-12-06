@@ -30,6 +30,15 @@ Use `TextArea("Notes", notes)` for a multiline string binding. It supports keybo
 
 [GoYUI Studio](examples/showcase/README.md) demonstrates native controls, data views, file and job workflows, and GPU rendering through the public GoYUI API. The [backend feasibility report](docs/backend-capabilities.md) records the verified GoGPU capabilities on Windows.
 
+Build Studio on Windows from the repository root with Go and Git installed.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-showcase.ps1
+.\dist\goyui-studio.exe
+```
+
+The script builds for the host with CGO disabled and applies the pinned close-veto patch on Windows. Set `-OutputPath` to choose another artifact path. Relative output paths are resolved from the caller's directory.
+
 ## File-job example
 
 On Windows, run the example from the repository root with the close-veto patch:
@@ -53,11 +62,15 @@ go run ./examples/extensions -describe example.counter-panel
 
 ## Optional business and media widgets
 
-The public API includes 20 business widgets for typed forms, validation, lookup, editable data and Kanban, and 11 media widgets for image workflows, timelines, waveforms and playback controls. Call `RegisterBusinessWidgets` or `RegisterMediaWidgets` to include their descriptors in a catalog. GoYUI Studio includes both inventories in its Widget registry page.
+Import `github.com/archeopternix/goyui/business` for the 20 business widgets and `github.com/archeopternix/goyui/media` for the 11 media widgets. Call `business.Register` or `media.Register` to add their descriptors to a catalog. GoYUI Studio includes both groups on its Widget registry page.
+
+Existing callers should qualify optional constructors and domain types with `business` or `media`. Lookup and playback now take the app as the first argument, for example `business.LookupField(app, ctx, ...)` and `media.VideoPlayer(app, ctx, ...)`. Core builders and widget IDs retain their existing names.
 
 `DecimalField` and `CurrencyField` use exact decimal values with a dot or comma separator. `PercentageField` uses percentage points. Date fields use calendar dates without time zones. Keep password values out of application logs.
 
 Use `DecodeImage`, `ImageHistogram`, `AdjustImage`, and `ReadWaveform` with explicit resource limits. `AudioPlayer` and `VideoPlayer` take a host-provided `MediaTransport` for decoding and output. GoYUI provides transport controls and video frame rendering.
+
+The [core](doc.go), [business](business/doc.go), [media](media/doc.go), and [showcase](showcase/doc.go) packages document the implemented contracts beside the code.
 
 ## Native verification
 

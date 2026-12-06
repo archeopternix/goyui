@@ -7,12 +7,23 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/archeopternix/goyui/internal/widgetinventory"
 	"github.com/archeopternix/goyui/widgetspec"
 )
 
 // WidgetRegistry collects metadata before the application starts. Its zero value is ready to use.
 type WidgetRegistry struct {
 	specs map[string]widgetspec.Spec
+}
+
+// RegisterBusinessWidgets adds the optional business widget descriptors.
+func RegisterBusinessWidgets(r *WidgetRegistry) error {
+	return r.register(widgetinventory.Business(), false)
+}
+
+// RegisterMediaWidgets adds the optional media widget descriptors.
+func RegisterMediaWidgets(r *WidgetRegistry) error {
+	return r.register(widgetinventory.Media(), false)
 }
 
 // RegisterAll adds descriptors as a batch. External IDs must be namespaced.

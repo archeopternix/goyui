@@ -39,6 +39,11 @@ type mappedSignal[S, T any] struct {
 	mapValue func(S) T
 }
 
+// MapValue projects an observable value without allocating a second signal.
+func MapValue[S, T any](source ReadonlyValue[S], project func(S) T) ReadonlyValue[T] {
+	return mappedSignal[S, T]{source, project}
+}
+
 func (m mappedSignal[S, T]) Get() T { return m.mapValue(m.source.Get()) }
 func (m mappedSignal[S, T]) Subscribe(ctx context.Context, fn func(T)) state.Unsubscribe {
 	return m.source.Subscribe(ctx, func(value S) { fn(m.mapValue(value)) })
