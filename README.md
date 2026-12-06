@@ -28,7 +28,7 @@ Use `Row`, `Column`, and `Grid` to compose controls. Create and update widgets o
 
 Use `TextArea("Notes", notes)` for a multiline string binding. It supports keyboard selection, clipboard shortcuts, and scrolling.
 
-[GoYUI Studio](examples/showcase/README.md) demonstrates the first native controls, layout and background-job workflows. The [backend feasibility report](docs/backend-capabilities.md) records the verified GoGPU capabilities on Windows.
+[GoYUI Studio](examples/showcase/README.md) demonstrates native controls, data views, file and job workflows, and GPU rendering through the public GoYUI API. The [backend feasibility report](docs/backend-capabilities.md) records the verified GoGPU capabilities on Windows.
 
 ## File-job example
 

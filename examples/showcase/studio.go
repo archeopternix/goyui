@@ -5,16 +5,24 @@ import (
 	"fmt"
 	"image"
 	"strings"
+	"time"
 
 	yui "github.com/archeopternix/goyui"
 )
 
 const (
-	overviewID = "overview"
-	inputID    = "input"
-	layoutID   = "layout"
-	jobsID     = "jobs"
-	filesID    = "files"
+	overviewID   = "overview"
+	inputID      = "input"
+	layoutID     = "layout"
+	jobsID       = "jobs"
+	filesID      = "files"
+	dataID       = "data"
+	chartsID     = "charts"
+	feedbackID   = "feedback"
+	navigationID = "navigation"
+	settingsID   = "settings"
+	graphicsID   = "graphics"
+	registryID   = "registry"
 )
 
 type demo struct {
@@ -42,6 +50,9 @@ type studio struct {
 	layout                                                              *layoutDemo
 	jobs                                                                *jobDemo
 	files                                                               *fileDemo
+	charts                                                              *chartDemo
+	feedback                                                            *feedbackDemo
+	graphics                                                            *graphicsDemo
 	category                                                            yui.Value[string]
 }
 
@@ -70,12 +81,26 @@ func newStudio(ctx context.Context) (*studio, error) {
 		return nil, err
 	}
 	s.files = newFileDemo(s)
+	data := newDataDemo(s)
+	s.charts = newChartDemo(s)
+	s.feedback = newFeedbackDemo(s)
+	navigation := newNavigationDemo(s)
+	settings := newSettingsDemo(s)
+	s.graphics = newGraphicsDemo(s)
+	browser := newRegistryDemo(s, registry.Freeze().Specs())
 	s.demos = []demo{
 		{overviewID, "Overview", "catalog.go", []string{"Box", "Text", "Image", "Grid", "Badge", "Chip"}, s.overview, nil, func() { s.category.Set(""); s.replace(s.preview, scroll(s.overview())) }},
 		{inputID, "Input controls", "demo_input.go", []string{"Button", "Checkbox", "Radio", "TextField", "TextArea", "Dropdown", "Slider"}, s.input.preview, s.input.inspector, s.input.reset},
 		{layoutID, "Layout playground", "demo_layout.go", []string{"HBox", "VBox", "Grid", "Flexbox", "Stack", "Expanded", "Box", "ScrollView"}, s.layout.preview, s.layout.inspector, s.layout.reset},
 		{jobsID, "Background jobs", "demo_jobs.go", []string{"Button", "ProgressBar", "Progress", "ScrollView", "LogPreview", "LogViewer", "JobActions", "JobProgress"}, s.jobs.preview, s.jobs.inspector, s.jobs.reset},
-		{filesID, "File selection", "demo_files.go", []string{"FilePicker", "DirectoryPicker", "FileDropZone"}, s.files.preview, nil, s.files.reset},
+		{filesID, "File explorer", "demo_files.go", []string{"FilePicker", "DirectoryPicker", "FileDropZone", "Image", "ListView", "TreeView", "DataTable", "SearchBox"}, s.files.preview, nil, s.files.reset},
+		{dataID, "Data explorer", "demo_data.go", []string{"ListView", "GridView", "TreeView", "DataTable"}, data.preview, nil, data.reset},
+		{chartsID, "Charts and progress", "demo_charts.go", []string{"LineChart", "ProgressBar", "Progress"}, s.charts.preview, nil, s.charts.reset},
+		{feedbackID, "Dialogs and feedback", "demo_feedback.go", []string{"Dialog", "Popover", "Badge", "Chip", "Notification", "Toast"}, s.feedback.preview, nil, s.feedback.reset},
+		{navigationID, "Navigation", "demo_navigation.go", []string{"TabView", "SplitView", "Collapsible", "Docking", "Toolbar", "Menu", "Stripe"}, navigation.preview, nil, navigation.reset},
+		{settingsID, "Forms and settings", "demo_settings.go", []string{"Grid", "TextField", "Dropdown", "Checkbox", "Radio", "Button", "TextArea", "SettingsPanel", "Wizard"}, settings.preview, nil, settings.reset},
+		{graphicsID, "Graphics and rendering", "demo_graphics.go", []string{"GPUView", "RepaintBoundary", "Stack"}, s.graphics.preview, nil, s.graphics.reset},
+		{registryID, "Widget registry", "demo_registry.go", []string{"DataTable", "TreeView", "TabView", "SearchBox", "MarkdownViewer"}, browser.preview, nil, browser.reset},
 	}
 	s.catalog, s.shellWidgets, err = studioCatalog(registry.Freeze(), s.demos)
 	if err != nil {
@@ -131,13 +156,12 @@ func (s *studio) rebuild() error {
 	s.preview, s.inspector, s.source, s.docs, s.monitor = yui.NewRegion(nil), yui.NewRegion(nil), yui.NewRegion(nil), yui.NewRegion(nil), yui.NewRegion(nil)
 	s.navRoot.Set(s.navigation())
 	var searchFocus yui.FocusHandle
-	search := yui.TextField("Search catalog").HideLabel().Bind(s.search).Placeholder("Search demos or widgets").FocusWith(&searchFocus).
-		OnChange(func(string) {
-			s.navRoot.Set(s.navigation())
-			if s.page.Get() == overviewID {
-				s.replace(s.catalogTiles, s.catalogGrid())
-			}
-		})
+	search := s.app.SearchBox(s.ctx, "Search catalog", s.search, 120*time.Millisecond, func(string) {
+		s.navRoot.Set(s.navigation())
+		if s.page.Get() == overviewID {
+			s.replace(s.catalogTiles, s.catalogGrid())
+		}
+	}).HideLabel().Placeholder("Search demos or widgets").FocusWith(&searchFocus)
 	menuBar := yui.MenuBar(
 		yui.MenuItem{Label: "File", Children: []yui.MenuItem{{Label: "Reset demo", Action: s.reset}, {Label: "Exit", Action: s.app.Close}}},
 		yui.MenuItem{Label: "View", Children: []yui.MenuItem{
@@ -259,6 +283,15 @@ func (s *studio) open(id string) {
 			if s.page.Get() == jobsID {
 				s.jobs.job.Cancel()
 			}
+			if s.page.Get() == chartsID {
+				s.charts.pause()
+			}
+			if s.page.Get() == feedbackID {
+				s.feedback.clearToast()
+			}
+			if s.page.Get() == graphicsID {
+				s.graphics.pause()
+			}
 			s.page.Set(id)
 			s.navSelection.Set(id)
 			s.selectTab(0)
@@ -295,6 +328,24 @@ func frame(width, height int, child yui.Component) yui.Component {
 func heading(text string) *yui.TextBuilder       { return yui.Text(text).Size(22).Bold() }
 func label(text string) *yui.TextBuilder         { return yui.Text(text).Size(13).Bold() }
 func scroll(content yui.Component) yui.Component { return yui.ScrollContent(content, false, nil) }
+
+// Use one mounted view so the compositor's boundary caches cannot paint over
+// the active tab when a previously visible view retains a cached surface.
+func (s *studio) previewTabs(tabs []yui.Tab, selected yui.Value[int], onSelect func(int)) yui.Component {
+	headers := make([]yui.Tab, len(tabs))
+	for i, tab := range tabs {
+		headers[i] = yui.Tab{Label: tab.Label, Disabled: tab.Disabled}
+	}
+	content := yui.NewRegion(tabs[selected.Get()].Content)
+	bar := yui.Tabs(headers, selected, func(index int) {
+		s.replace(content, tabs[index].Content)
+		if onSelect != nil {
+			onSelect(index)
+		}
+	})
+	return yui.Column().Children(frame(0, 48, bar), yui.Expanded(content))
+}
+
 func wrapping(children ...yui.Component) yui.Component {
 	items := make([]yui.FlexItem, len(children))
 	for i, child := range children {

@@ -27,6 +27,67 @@ func describeBuiltin(spec *widgetspec.Spec) {
 		spec.Events = append(spec.Events, widgetspec.Event{Name: name, Signature: signature, Description: description})
 	}
 	switch spec.ID {
+	case "gridview":
+		binding("rows", "ReadonlySignal[[]string]", "Supply the text for each virtual cell.", toWidget)
+		binding("selected", "Value[int]", "Share the selected index. Use -1 to clear selection.", twoWay)
+		handle("onSelect", "func(int)", "Called with the index of the selected cell.")
+	case "datatable":
+		argument("columns", "[]TableColumn", "Describe the column IDs, headings, widths and sort options.")
+		argument("cell", "func(int, string) string", "Return the text for a requested row and column.")
+		binding("count", "ReadonlySignal[int]", "Supply the current row count.", toWidget)
+		binding("selected", "Value[int]", "Share the selected row index.", twoWay)
+		handle("onSelect", "func(int)", "Called with the selected row.")
+		handle("onSort", "func(string, bool)", "Called with the column ID and ascending flag. The application supplies the reordered rows.")
+	case "linechart":
+		binding("points", "ReadonlySignal[[]float64]", "Supply the sampled series.", toWidget)
+		argument("limit", "int", "Maximum sample count.")
+		spec.Limitations = "The chart displays a single series on a fixed scale from 0 to 100."
+	case "collapsible":
+		argument("title", "string", "Visible section heading.")
+		binding("expanded", "Value[bool]", "Share the section's open state.", twoWay)
+		handle("onToggle", "func(bool)", "Called when the user expands or collapses the section.")
+	case "popover":
+		argument("label", "string", "Label for the anchor button.")
+		argument("content", "Component", "Content of the overlay.")
+		handle("onShow", "func()", "Called when the overlay opens.")
+		handle("onHide", "func()", "Called when the overlay is dismissed.")
+	case "stripe":
+		argument("options", "[]RadioOption", "Supply the stable IDs and labels.")
+		binding("selected", "Value[string]", "Share the active item ID.", twoWay)
+		handle("onSelect", "func(string)", "Called with the activated item ID.")
+	case "docking":
+		argument("center", "Component", "Supply the center workspace.")
+		argument("panel", "Component", "Supply the side panel.")
+		argument("right", "bool", "Place tools on the right when true and on the left when false.")
+	case "searchbox":
+		binding("value", "Value[string]", "Share the current query.", twoWay)
+		argument("delay", "time.Duration", "Coalesce edits over this duration.")
+		handle("search", "func(string)", "Called with the latest query after the delay or on Enter.")
+	case "settingspanel":
+		argument("content", "Component", "Supply the settings fields.")
+		handle("apply", "func()", "Called when the user applies changes.")
+		handle("reset", "func()", "Called when the user resets the form.")
+	case "wizard":
+		argument("steps", "[]WizardStep", "Supply step titles, content and optional validation.")
+		binding("current", "Value[int]", "Supply the initial step and observe navigation.", twoWay)
+		handle("onStep", "func(int)", "Called after navigation to a different step.")
+		handle("finish", "func()", "Called when the final step passes validation.")
+		handle("cancel", "func()", "Called after the wizard returns to the first step.")
+	case "markdownviewer":
+		argument("markdown", "string", "Supply headings, prose and fenced code.")
+		spec.Limitations = "Inline markup stays literal and external links are inert."
+	case "repaintboundary":
+		argument("content", "Component", "Supply the subtree to cache.")
+		spec.Limitations = "Use drawing operations supported by the backend's retained scene recorder."
+	case "gpuview":
+		argument("width", "int", "Offscreen texture width in pixels.")
+		argument("height", "int", "Offscreen texture height in pixels.")
+		binding("position", "ReadonlySignal[float64]", "Set a horizontal position from 0 to 1.", toWidget)
+		handle("onError", "func(error)", "Called once if rendering fails.")
+		spec.Availability = "Requires a desktop renderer with an offscreen GPU texture provider."
+	case "notification", "toast":
+		argument("message", "string", "Message to display.")
+		handle("dismiss", "func()", "Called when the user dismisses the message.")
 	case "button":
 		argument("text", "string", "Visible action label.")
 		property("Primary", "style", "Use a filled button.", "")

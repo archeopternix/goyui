@@ -162,6 +162,19 @@ func RegisterBuiltins(r *WidgetRegistry) error {
 		builtin("menu", "Menu", "Navigation", "Arrange commands in menus and submenus.", "yui.MenuBar(menus...)"),
 		dialog,
 		builtin("listview", "List", "Display", "Display a virtualized list of text rows.", "yui.List(rows, selected, 25, nil)"),
+		builtin("gridview", "Grid view", "Display", "Display a virtualized grid with a single selection.", `yui.GridView("Products", names, selected, nil)`),
+		builtin("linechart", "Line chart", "Display", "Display a bounded live series.", `yui.LineChart("Signal", points, 60)`),
+		builtin("collapsible", "Collapsible", "Navigation", "Show or hide a bound section.", `yui.Collapsible("Details", expanded, content, nil)`),
+		builtin("stripe", "Stripe", "Navigation", "Select a command from a vertical rail.", "yui.Stripe(options, selected, onSelect)"),
+		builtin("docking", "Docking", "Navigation", "Place tools beside a central workspace.", `yui.Dock(workspace, tools, "Tools", false)`),
+		builtin("settingspanel", "Settings panel", "Components", "Group settings with apply and reset actions.", "yui.SettingsPanel(form, apply, reset)"),
+		builtin("wizard", "Wizard", "Components", "Navigate a sequence of validated steps.", "yui.Wizard(current, steps, onStep, onFinish, onCancel)"),
+		builtin("markdownviewer", "Markdown viewer", "Components", "Render basic Markdown without following links.", "yui.MarkdownViewer(markdown)"),
+		builtin("repaintboundary", "Repaint boundary", "Layout", "Cache the drawing of a component subtree.", "yui.RepaintBoundary(content)"),
+		builtin("notification", "Notification", "Components", "Show an actionable or dismissible message.", "yui.Notification(title, message, action, dismiss)"),
+		builtin("toast", "Toast", "Components", "Show a short dismissible message.", "yui.Toast(message, dismiss)"),
+		builtin("popover", "Popover", "Navigation", "Anchor dismissible content to a trigger.", `yui.Popover("Details", content, nil, nil)`),
+		builtin("datatable", "Data table", "Display", "Display virtual rows and sortable columns.", `yui.DataTable("Products", columns, count, selected, cell, nil, sortRows)`),
 		filePicker, directoryPicker,
 		builtin("filedropzone", "File drop", "Components", "Validate individual dropped files with the same rules as the picker.", "yui.FilePicker(app, title, path).AcceptWindowDrops(enabled)"),
 		builtin("jobactions", "Job actions", "Components", "Simulate, start, or cancel one cooperative background job.", "yui.JobActions(job, start)"),
@@ -169,6 +182,11 @@ func RegisterBuiltins(r *WidgetRegistry) error {
 		builtin("logviewer", "Log viewer", "Components", "Preview, page, and copy a file-backed job log.", "yui.LogViewer(app, file)"),
 		builtin("statusbar", "Status bar", "Components", "Display a bound status message.", "yui.StatusBar(message)"),
 	}
+	search := builtin("searchbox", "Search box", "Components", "Debounce edits before running a search.", `app.SearchBox(ctx, "Search", query, delay, search)`)
+	search.Constructor = "SearchBox"
+	gpu := builtin("gpuview", "GPU view", "Display", "Draw a triangle into a composited GPU texture.", "app.TriangleView(width, height, position, onError)")
+	gpu.Constructor = "TriangleView"
+	specs = append(specs, search, gpu)
 	for i := range specs {
 		describeBuiltin(&specs[i])
 	}

@@ -15,7 +15,7 @@ import (
 //go:embed assets/overview.png
 var overviewPNG []byte
 
-//go:embed catalog.go demo_input.go demo_layout.go demo_jobs.go demo_files.go
+//go:embed catalog.go demo_*.go
 var sources embed.FS
 
 const coreInventory = "Button Checkbox Radio TextField Dropdown Slider ListView GridView TreeView DataTable LineChart ScrollView TabView SplitView Collapsible Docking Toolbar Menu Stripe TitleBar ProgressBar Progress Dialog Popover Badge Chip GPUView Box HBox VBox Text Image Expanded RepaintBoundary Flexbox Grid Stack"
@@ -49,6 +49,8 @@ func studioCatalog(native yui.WidgetCatalog, demos []demo) (map[string]catalogEn
 		spec, _ := native.Lookup(strings.ToLower(id))
 		entries[id] = catalogEntry{id: id, category: spec.Category, coverage: coveragePlanned, native: spec}
 	}
+	entries["TitleBar"] = catalogEntry{id: "TitleBar", category: "Navigation", coverage: coveragePlanned,
+		note: "A native title bar needs its own secondary window surface."}
 	mark := func(id, coverage string) error {
 		entry, exists := entries[id]
 		if !exists {
@@ -59,10 +61,6 @@ func studioCatalog(native yui.WidgetCatalog, demos []demo) (map[string]catalogEn
 			entry.native, _ = native.Lookup("logviewer")
 			entry.category = "Components"
 			entry.note = "The closed LogViewer shows the five latest entries."
-		case "SearchBox":
-			entry.native, _ = native.Lookup("textfield")
-			entry.category = "Components"
-			entry.note = "The shell uses TextField to filter the demo tree and catalog as you type."
 		}
 		if entry.native.ID == "" {
 			return fmt.Errorf("Studio demonstration %q has no native widget descriptor", id)
@@ -81,7 +79,7 @@ func studioCatalog(native yui.WidgetCatalog, demos []demo) (map[string]catalogEn
 	shell := []string{"TreeView", "TabView", "SplitView", "Toolbar", "Menu", "Dialog", "ListView", "SearchBox", "StatusBar"}
 	for _, id := range shell {
 		coverage := coveragePartial
-		if id == "StatusBar" {
+		if id == "StatusBar" || entries[id].coverage == coverageDemonstrated {
 			coverage = coverageDemonstrated
 		}
 		if err := mark(id, coverage); err != nil {

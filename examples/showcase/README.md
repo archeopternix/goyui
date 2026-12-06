@@ -1,8 +1,8 @@
 # GoYUI Studio
 
-Studio includes Overview, Input controls, Layout playground, Background jobs, and File selection. Search filters the navigation tree and the Overview catalog. The inspector follows the active demo and moves into a tab on narrow windows. The Go tab shows and copies the corresponding source from this package.
+Studio includes twelve native pages. Search filters the navigation tree and the Overview catalog. The inspector follows the active demo and moves into a tab on narrow windows. The Go tab shows and copies the corresponding source from this package.
 
-Studio imports only the Go standard library and the public GoYUI package. GoYUI owns native widget construction, themes, layout, and platform services. Studio owns demo data, selection, and event history.
+Studio imports only the Go standard library and the public GoYUI and WidgetSpec packages. GoYUI owns native widget construction, themes, layout, and platform services. Studio owns demo data, selection, and event history.
 
 ## Run on Windows
 
@@ -16,19 +16,27 @@ The command builds with CGO disabled and applies the [Windows close-veto patch](
 
 ## Coverage
 
-The Overview reports 37 covered entries out of the 52 IDs in the v1.5 inventory. It derives 29 demonstrated entries, 8 partial entries, and 15 planned entries from the demo and shell declarations. The partial entries are TreeView, TabView, SplitView, Toolbar, Menu, Dialog, ListView, and SearchBox. YAML and JSON are disabled pending declarative tooling.
+The Overview derives coverage from the demo and shell declarations. The catalog contains 51 demonstrations across the 52 IDs in the v1.5 inventory. TitleBar remains planned because Studio's current GoYUI runtime has a single UI window surface. YAML and JSON previews and schema export depend on optional declarative tooling.
 
-The Documentation tab reads descriptions, Fluent examples, properties, events, and limitations from the native widget registry. Overview documentation also includes the shell. LogPreview links to LogViewer, and the shell's SearchBox links to TextField.
+The Documentation tab reads descriptions, Fluent examples, properties, events, and limitations from the native widget registry. Overview documentation also includes the shell. LogPreview links to LogViewer. Widget registry provides a searchable table and category tree with native Markdown documentation and inert external links.
 
 Input controls includes a multiline notes field. Edit or paste several lines and use Reset to restore the initial text.
 
-On File selection, choose or drop a text or Markdown file and select an output directory. Cancel preserves the previous path. Selection events show basenames in the monitor.
+Data explorer uses 10,000 synthetic products and shares selection by ID across a virtual list, grid, tree, and sortable table. File explorer previews embedded fixtures and lets users explicitly pick or drop a text or Markdown file and select an output directory. Cancel preserves the previous path. Selection events show basenames in the monitor.
+
+Navigation demonstrates tabs, split panes, collapsible sections, command menus, a vertical stripe, and docking. Dialogs and feedback includes confirmation, an anchored popover, notifications, and a three-item toast queue. Charts uses a bounded synthetic series with sampling controls and can pause when leaving the page.
+
+Forms and settings includes a sample settings form and a three-step wizard with validation. Graphics and rendering compares cached and uncached subtrees, then draws a GPU triangle with animate, pause and resize controls. The page reports when the renderer cannot provide a GPU texture.
 
 The theme selector supports Fluent, Material, Cupertino, and DevTools in light and dark modes. GoYUI uses design-system painters where available and applies the selected palette to shared painters. Switching themes remounts the shell and preserves the active demo, its values, the event monitor, and the log viewer's page.
 
 The job works on synthetic items, defaults to 50 at 60 ms each, and can fail at item 20. Simulate validates options and writes the plan to the temporary log. The file-backed viewer supports bounded paging, live tail, page copy, and whole-log copy up to 4 MiB. Studio removes the log when it exits. The Windows close guard requests cancellation and keeps the window open until the user closes it again.
 
 ## Verification
+
+On 2026-12-06, all twelve pages opened in the native Windows amd64 build with Go 1.27.3, patched GoGPU v0.54.1, GoGPU/UI v0.1.55, and Vulkan. GUI checks covered shared data selection, table sorting, grid rendering, an empty filter, docking, dialog cancellation and confirmation, popover dismissal, toast expiry, chart sampling, wizard validation and completion, registry filtering, and GPU animation, pause, resize and repaint invalidation.
+
+The CGO-disabled build, `go vet ./...`, `go test ./...` and `go mod verify` passed. Linux amd64 and macOS arm64 cross-builds passed. GUI behavior on those platforms and screen-reader announcements remain unverified. The Navigation demo supports keyboard activation through focused controls. Dedicated command shortcuts remain open.
 
 On 2026-12-05, the public API migration was exercised on Windows amd64 with the same pinned backend and toolchain. Checks covered page navigation, Unicode notes and reset, theme switching with retained values, toolbar commands, both splitters, the narrow inspector, exact source clipboard contents, event display, file drop delivery, and job simulation, failure, retry, paging, close veto, and log cleanup.
 
