@@ -22,9 +22,15 @@ func run() error {
 	}
 	defer func() {
 		cancel()
+		s.files.dispose()
 		s.jobs.dispose()
 	}()
-	s.rebuild()
+	if err := s.useTheme(); err != nil {
+		return fmt.Errorf("select Studio theme: %w", err)
+	}
+	if err := s.rebuild(); err != nil {
+		return fmt.Errorf("build Studio: %w", err)
+	}
 	if err := s.app.Run(); err != nil {
 		return fmt.Errorf("run GoYUI Studio: %w", err)
 	}

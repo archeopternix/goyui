@@ -1,0 +1,179 @@
+package yui
+
+import "github.com/archeopternix/goyui/widgetspec"
+
+const (
+	toWidget = "from the application to the widget"
+	twoWay   = "two-way"
+)
+
+func describeBuiltin(spec *widgetspec.Spec) {
+	property := func(name, kind, description, fallback string) {
+		spec.Properties = append(spec.Properties, widgetspec.Property{
+			Name: name, Type: kind, Description: description, Default: fallback,
+		})
+	}
+	argument := func(name, kind, description string) {
+		spec.Properties = append(spec.Properties, widgetspec.Property{
+			Name: name, Type: kind, Description: description, Required: true,
+		})
+	}
+	binding := func(name, kind, description, direction string) {
+		spec.Properties = append(spec.Properties, widgetspec.Property{
+			Name: name, Type: kind, Description: description, Binding: direction,
+		})
+	}
+	handle := func(name, signature, description string) {
+		spec.Events = append(spec.Events, widgetspec.Event{Name: name, Signature: signature, Description: description})
+	}
+	switch spec.ID {
+	case "button":
+		argument("text", "string", "Visible action label.")
+		property("Primary", "style", "Use a filled button.", "")
+		property("Secondary", "style", "Use an outlined button.", "")
+		property("TextOnly", "style", "Display an unfilled text action.", "")
+		property("Tonal", "style", "Use a secondary filled appearance.", "")
+		property("Small", "style", "Use the compact button size.", "")
+		property("Disabled", "bool", "Disable mouse and keyboard activation.", "false")
+		binding("EnabledWhen", "Value[bool]", "Enable activation when the value is true. EnabledWhenReadonly accepts a read-only signal.", "from the application to the widget")
+		binding("BindText", "ReadonlySignal[string]", "Supply the visible action label.", toWidget)
+		handle("OnClick", "func()", "Called on the UI thread after activation.")
+		spec.Accessibility = "Uses the native focus order and the visible action label."
+	case "textfield":
+		argument("label", "string", "Visible and accessible field label.")
+		binding("Bind", "Value[string]", "Share the current text.", "two-way")
+		property("Placeholder", "string", "Hint shown for an empty field.", "")
+		property("MaxLength", "int", "Maximum character count. Zero leaves the field unlimited.", "0")
+		property("HideLabel", "style", "Keep the accessible label and hide its visual text.", "")
+		property("Validate", "func(string) string", "Return an empty message to accept the current value.", "")
+		handle("OnChange", "func(string)", "Called on the UI thread after a user edit.")
+		handle("OnSubmit", "func(string)", "Called on the UI thread on Enter when validation passes.")
+	case "textarea":
+		argument("label", "string", "Visible and accessible field label.")
+		binding("value", "Value[string]", "Share the current multiline text.", "two-way")
+		spec.Accessibility = "Exposes a text-area role and supports Tab focus, keyboard selection, and clipboard shortcuts."
+		spec.Limitations = "Long lines scroll horizontally. Edits normalize CRLF and CR to LF."
+	case "checkbox":
+		argument("label", "string", "Visible checkbox label.")
+		binding("checked", "Value[bool]", "Share the checked state.", "two-way")
+		property("config", "CheckboxOptions", "CheckboxWith supports disabled and indeterminate states, conditional enablement, and a change callback.", "")
+		handle("OnChange", "func(bool)", "CheckboxWith reports the checked state after a user toggle.")
+	case "dropdown":
+		argument("placeholder", "string", "Prompt while no option is selected.")
+		argument("items", "[]string", "Ordered option labels.")
+		binding("selected", "Value[int]", "Share the zero-based selected index.", "two-way")
+		handle("onChange", "func(int, string)", "DropdownWith reports the selected index and label after a user selection.")
+	case "radio":
+		argument("label", "string", "Accessible label for the radio group.")
+		argument("options", "[]RadioOption", "Ordered labels and stable IDs.")
+		binding("selected", "Value[string]", "Share the selected option ID.", twoWay)
+		handle("onChange", "func(string)", "Called with the new option ID after a user selection.")
+	case "slider":
+		argument("hint", "string", "Accessible description of the value.")
+		argument("minValue", "float32", "Lower bound of the range.")
+		argument("maxValue", "float32", "Upper bound of the range.")
+		argument("step", "float32", "Distance between selectable values.")
+		binding("value", "Value[float32]", "Share the current slider value.", twoWay)
+		handle("onChange", "func(float32)", "Called with the new value after a user change.")
+	case "text", "statusbar":
+		binding("text", "ReadonlySignal[string]", "Supply the text shown to the user.", "from the application to the widget")
+	case "progressbar":
+		binding("value", "ReadonlySignal[float64]", "Supply normalized progress in [0, 1].", "from the application to the widget")
+	case "progress":
+		argument("size", "int", "Indicator diameter in logical pixels.")
+		binding("value", "ReadonlySignal[float64]", "Supply normalized progress in [0, 1].", toWidget)
+		argument("indeterminate", "bool", "Display an activity spinner when true.")
+	case "image":
+		argument("src", "image.Image", "Raster to crop and scale.")
+		argument("alt", "string", "Accessible alternative text.")
+		argument("maxWidth", "int", "Maximum preferred width in logical pixels.")
+		argument("maxHeight", "int", "Maximum preferred height in logical pixels.")
+		argument("radius", "int", "Corner radius in logical pixels.")
+	case "badge":
+		binding("count", "ReadonlySignal[int]", "Supply the displayed count, visually capped at 99.", toWidget)
+		argument("showZero", "bool", "Keep a zero count visible.")
+	case "chip":
+		argument("label", "string", "Visible chip label.")
+		binding("selected", "Value[bool]", "Share the current selection.", twoWay)
+		handle("onChange", "func(bool)", "Called after the user toggles the chip.")
+	case "box":
+		argument("style", "BoxStyle", "Set size, padding, alignment, surface and border.")
+		spec.Children = "Accepts zero or more components in display order."
+	case "expanded":
+		spec.Children = "Accepts one child and fills remaining space among its siblings."
+	case "flexbox":
+		argument("gap", "int", "Space between items in logical pixels.")
+		argument("wrap", "bool", "Wrap items across rows when space is limited.")
+		argument("align", "Alignment", "Cross-axis alignment for each row.")
+		spec.Children = "Each FlexItem contains a component and its relative grow factor."
+	case "stack":
+		argument("align", "Alignment", "Placement of the overlay children.")
+		spec.Children = "Later children paint over earlier children."
+	case "hbox", "vbox", "grid", "panel", "scrollview":
+		if spec.ID == "grid" {
+			argument("columns", "int", "Positive number of equal-width columns.")
+		}
+		padding := "0"
+		if spec.ID == "panel" {
+			padding = "12"
+		}
+		property("Padding", "int", "Nonnegative space around the children in logical pixels.", padding)
+		property("Gap", "int", "Nonnegative space between children in logical pixels.", "0")
+		property("ID", "string", "Unique ID of this component in the window.", "")
+		spec.Children = "Children accepts zero or more GoYUI components in display order."
+	case "treeview":
+		argument("label", "string", "Accessible tree label.")
+		binding("root", "ReadonlySignal[TreeNode]", "Supply the hierarchy and stable node IDs.", toWidget)
+		binding("selected", "Value[string]", "Share the selected node ID.", twoWay)
+		handle("onSelect", "func(string)", "Called with the selected node ID.")
+	case "splitview":
+		argument("minLeft", "int", "Minimum left panel width in logical pixels.")
+		argument("minRight", "int", "Minimum right panel width in logical pixels.")
+		binding("ratio", "Value[float32]", "Share the left panel's fraction of available width.", twoWay)
+		spec.Children = "Accepts a left and a right component in display order."
+	case "tabview":
+		argument("tabs", "[]Tab", "Ordered tab labels, content components and disabled states.")
+		binding("selected", "Value[int]", "Share the zero-based index of the active tab.", twoWay)
+		handle("onSelect", "func(int)", "Called after the user selects a tab.")
+	case "toolbar":
+		argument("height", "int", "Toolbar height in logical pixels.")
+		argument("actions", "...ToolAction", "Ordered labels and mouse or keyboard actions.")
+	case "menu":
+		argument("menus", "...MenuItem", "Top-level labels containing commands or nested submenus.")
+	case "dialog":
+		argument("title", "string", "Title shown above the message.")
+		argument("message", "string", "Optional informational text.")
+		spec.Limitations = "Alert presents an informational dialog with a Close action."
+	case "listview":
+		binding("rows", "ReadonlySignal[[]string]", "Supply the visible dataset as a snapshot.", toWidget)
+		binding("selected", "Value[int]", "Share the zero-based index of the selected row.", twoWay)
+		argument("rowHeight", "int", "Fixed height of each row in logical pixels.")
+		handle("onSelect", "func(int)", "Called when the selected row changes.")
+	case "filepicker", "directorypicker", "filedropzone":
+		argument("app", "*App", "Application providing the native window.")
+		argument("label", "string", "Picker action and dialog title.")
+		binding("value", "Value[string]", "The selected path. Cancellation preserves the previous path.", "from the widget to the application")
+		if spec.ID != "directorypicker" {
+			property("extensions", "...string", "Allowed filename extensions, matched case-insensitively.", "any extension")
+		}
+		if spec.ID == "filedropzone" {
+			property("enabled", "func() bool", "Predicate for accepting drops on the UI thread.", "always enabled")
+			spec.Lifecycle = "Register before the application runs. Call the returned unregister function after it exits."
+		} else {
+			spec.Availability = "Native picker dialogs are enabled on Windows and macOS."
+		}
+	case "jobactions":
+		argument("job", "*Job", "Job supplying readiness and cancellation state.")
+		handle("start", "func(JobMode) error", "Called on the UI thread to capture input values and start the chosen mode.")
+	case "jobprogress":
+		argument("job", "*Job", "Job supplying progress and terminal result.")
+	case "logviewer":
+		argument("app", "*App", "Application dispatching updates and writing to the clipboard.")
+		argument("file", "*os.File", "Caller-owned readable log file. New writes append to the file.")
+		spec.Lifecycle = "The viewer reads on a worker and cancels updates on unmount. Keep the file open while mounted."
+		spec.Limitations = "Copy all accepts files up to 4 MiB. Copy page is available for larger logs."
+	}
+	if spec.ID == "button" || spec.ID == "textfield" {
+		property("ID", "string", "Unique ID of this component in the window.", "")
+	}
+}

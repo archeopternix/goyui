@@ -6,13 +6,6 @@ import (
 	"time"
 
 	yui "github.com/archeopternix/goyui"
-	"github.com/gogpu/ui/core/button"
-	"github.com/gogpu/ui/core/dropdown"
-	"github.com/gogpu/ui/core/listview"
-	"github.com/gogpu/ui/core/textfield"
-	"github.com/gogpu/ui/primitives"
-	"github.com/gogpu/ui/theme/material3"
-	"github.com/gogpu/ui/widget"
 )
 
 const eventLimit = 1000
@@ -31,24 +24,24 @@ func (r eventRecord) text() string {
 }
 
 type eventMonitor struct {
-	studio                   *studio
-	ring                     [eventLimit]eventRecord
-	head, size               int
-	sequence, selected       uint64
-	visible, paused          bool
-	refreshPending           bool
-	lastRefresh              time.Time
-	filter                   yui.Value[string]
-	pauseLabel               yui.Value[string]
-	severity                 yui.Value[int]
-	count, rows, selectedRow yui.Value[int]
-	display                  []eventRecord
-	list                     *listview.Widget
+	studio             *studio
+	ring               [eventLimit]eventRecord
+	head, size         int
+	sequence, selected uint64
+	visible, paused    bool
+	refreshPending     bool
+	lastRefresh        time.Time
+	filter             yui.Value[string]
+	pauseLabel         yui.Value[string]
+	severity           yui.Value[int]
+	count, selectedRow yui.Value[int]
+	rows               yui.Value[[]string]
+	display            []eventRecord
 }
 
 func newEventMonitor(s *studio) *eventMonitor {
 	return &eventMonitor{studio: s, filter: yui.NewValue(""), pauseLabel: yui.NewValue("Pause"), severity: yui.NewValue(0),
-		count: yui.NewValue(0), rows: yui.NewValue(0), selectedRow: yui.NewValue(-1)}
+		count: yui.NewValue(0), rows: yui.NewValue[[]string](nil), selectedRow: yui.NewValue(-1)}
 }
 
 func (e *eventMonitor) record(page, id, action, payload, severity string) {
@@ -96,12 +89,12 @@ func (e *eventMonitor) refresh() {
 		}
 		e.display = append(e.display, r)
 	}
-	e.rows.Set(len(e.display))
-	e.selectedRow.Set(selection)
-	if e.list != nil {
-		e.list.InvalidateData()
-		e.studio.app.Context().Invalidate()
+	rows := make([]string, len(e.display))
+	for i, record := range e.display {
+		rows[i] = record.text()
 	}
+	e.rows.Set(rows)
+	e.selectedRow.Set(selection)
 }
 
 func (e *eventMonitor) clear() {
@@ -115,31 +108,21 @@ func (s *studio) toggleMonitor() {
 	e := s.events
 	e.visible = !e.visible
 	if e.visible {
-		s.monitor.Replace(e.panel())
+		s.replace(s.monitor, e.panel())
 		e.queueRefresh()
 	} else {
-		s.monitor.Replace(nil)
-		e.list = nil
+		s.replace(s.monitor, nil)
 	}
 }
 
-func (e *eventMonitor) panel() widget.Widget {
+func (e *eventMonitor) panel() yui.Component {
 	s := e.studio
-	e.list = listview.New(listview.ItemCountSignal(e.rows), listview.FixedItemHeight(25),
-		listview.PainterOpt(material3.ListViewPainter{Theme: s.widgetTheme}),
-		listview.SelectionModeOpt(listview.SelectionSingle), listview.SelectedIndexSignal(e.selectedRow),
-		listview.BuildItem(func(item listview.ItemContext) widget.Widget {
-			if item.Index < 0 || item.Index >= len(e.display) {
-				return primitives.Text("")
-			}
-			return primitives.Box(primitives.Text(e.display[item.Index].text()).FontFamily("Consolas").FontSize(12)).PaddingLeft(6)
-		}),
-		listview.OnSelectionChange(func(index int) {
-			if index >= 0 && index < len(e.display) {
-				e.selected = e.display[index].sequence
-			}
-		}))
-	pause := s.action("Pause", func() {
+	rows := yui.List(e.rows, e.selectedRow, 25, func(index int) {
+		if index >= 0 && index < len(e.display) {
+			e.selected = e.display[index].sequence
+		}
+	})
+	pause := action("Pause", func() {
 		e.paused = !e.paused
 		if e.paused {
 			e.pauseLabel.Set("Resume")
@@ -147,23 +130,22 @@ func (e *eventMonitor) panel() widget.Widget {
 			e.pauseLabel.Set("Pause")
 		}
 		e.queueRefresh()
-	}, button.TextSignal(e.pauseLabel))
-	controls := primitives.HBox(label("Event monitor"),
-		primitives.Box(s.field(textfield.ValueSignal(e.filter), textfield.Placeholder("Filter widget ID"),
-			textfield.A11yLabel("Filter event widget ID"), textfield.OnChange(func(string) { e.queueRefresh() }))).Width(145),
-		dropdown.New(dropdown.Items("All levels", "Info", "Warning", "Error"), dropdown.SelectedSignal(e.severity),
-			dropdown.PainterOpt(material3.DropdownPainter{Theme: s.widgetTheme}),
-			dropdown.A11yHint("Event severity"), dropdown.OnChange(func(int, string) { e.queueRefresh() })),
-		pause, s.action("Clear", e.clear), s.action("Copy selected", func() {
-			i := e.selectedRow.Get()
-			if i >= 0 && i < len(e.display) {
-				widget.ClipboardWrite(e.display[i].text())
-				s.message.Set("Event copied.")
-			} else {
+	}).BindText(e.pauseLabel)
+	controls := yui.Row().Gap(8).Align(yui.Center).Children(label("Event monitor"),
+		frame(145, 0, yui.TextField("Filter event widget ID").HideLabel().Bind(e.filter).Placeholder("Filter widget ID").
+			OnChange(func(string) { e.queueRefresh() })),
+		yui.DropdownWith("", "Event severity", []string{"All levels", "Info", "Warning", "Error"}, e.severity, func(int, string) { e.queueRefresh() }),
+		pause, action("Clear", e.clear), action("Copy selected", func() {
+			index := e.selectedRow.Get()
+			if index < 0 || index >= len(e.display) {
 				s.message.Set("Select an event to copy.")
+				return
 			}
-		}),
-	).Gap(8).CrossAlign(primitives.CrossAxisCenter)
-	return primitives.VBox(controls, primitives.Box(e.list).Height(104).CrossAlign(primitives.CrossAxisStretch)).
-		Gap(5).PaddingXY(12, 8).Background(s.palette.Colors.Surface).CrossAlign(primitives.CrossAxisStretch)
+			if err := s.app.CopyText(e.display[index].text()); err != nil {
+				s.message.Set(err.Error())
+				return
+			}
+			s.message.Set("Event copied.")
+		}))
+	return yui.Box(yui.BoxStyle{Gap: 5, PaddingX: 12, PaddingY: 8, Surface: yui.Raised, Align: yui.Stretch}, controls, frame(0, 104, rows))
 }

@@ -9,72 +9,86 @@ import (
 	"strings"
 
 	yui "github.com/archeopternix/goyui"
-	"github.com/gogpu/ui/core/badge"
-	"github.com/gogpu/ui/core/chip"
-	"github.com/gogpu/ui/core/scrollview"
-	"github.com/gogpu/ui/geometry"
-	"github.com/gogpu/ui/layout"
-	"github.com/gogpu/ui/primitives"
-	"github.com/gogpu/ui/theme/material3"
-	"github.com/gogpu/ui/widget"
-	"golang.org/x/image/draw"
+	"github.com/archeopternix/goyui/widgetspec"
 )
 
 //go:embed assets/overview.png
 var overviewPNG []byte
 
-//go:embed catalog.go demo_input.go demo_layout.go demo_jobs.go
+//go:embed catalog.go demo_input.go demo_layout.go demo_jobs.go demo_files.go
 var sources embed.FS
-
-type widgetSpec struct {
-	id, category, summary string
-	partial               bool
-}
 
 const coreInventory = "Button Checkbox Radio TextField Dropdown Slider ListView GridView TreeView DataTable LineChart ScrollView TabView SplitView Collapsible Docking Toolbar Menu Stripe TitleBar ProgressBar Progress Dialog Popover Badge Chip GPUView Box HBox VBox Text Image Expanded RepaintBoundary Flexbox Grid Stack"
 const componentInventory = "FilePicker DirectoryPicker FileDropZone LogPreview LogViewer JobActions JobProgress StatusBar Notification Toast SearchBox SettingsPanel Wizard TextArea MarkdownViewer"
 
-func phaseARegistry() map[string]widgetSpec {
-	specs := []widgetSpec{
-		{"Button", "Inputs", "Filled, outlined, text and tonal actions, plus a disabled control.", false},
-		{"Checkbox", "Inputs", "A two-way checked value and an indeterminate example.", false},
-		{"Radio", "Inputs", "A group with stable option IDs and one selected value.", false},
-		{"TextField", "Inputs", "Two-way text binding with change, validation and submit.", false},
-		{"Dropdown", "Inputs", "A labeled selection with a live value and change event.", false},
-		{"Slider", "Inputs", "A bounded numeric value with step increments and live feedback.", false},
-		{"Box", "Layout", "Padding, backgrounds and outlines group related controls.", false},
-		{"HBox", "Layout", "Children arranged horizontally with adjustable alignment and spacing.", false},
-		{"VBox", "Layout", "Children arranged vertically with adjustable alignment and spacing.", false},
-		{"Grid", "Layout", "Responsive cells on configurable fractional column tracks.", false},
-		{"Flexbox", "Layout", "Native flex layout with gap, wrapping and an adjustable grow factor.", false},
-		{"Stack", "Layout", "A badge overlaid on content with normal hit testing below it.", false},
-		{"Expanded", "Layout", "A child fills the remaining space next to a fixed sibling.", false},
-		{"ScrollView", "Layout", "A viewport provides access to overflow content.", false},
-		{"Text", "Display", "Headings and live labels show the current state.", false},
-		{"Image", "Display", "Embedded raster artwork drawn through the native canvas.", false},
-		{"Badge", "Display", "A live total is shown over a preview card.", false},
-		{"Chip", "Display", "Toggle a category to filter the catalog.", false},
-		{"ProgressBar", "Display", "Completed mock items drive a normalized progress bar.", false},
-		{"Progress", "Display", "A circular spinner indicates job activity.", false},
-		{"TreeView", "Navigation", "The shell tree selects a demo and follows the catalog search.", true},
-		{"SplitView", "Navigation", "Resizable studio panes with minimum widths.", true},
-		{"TabView", "Navigation", "Switch preview, native source, documentation and narrow inspector.", true},
-		{"Toolbar", "Navigation", "Hosts frequently used shell commands.", true},
-		{"Menu", "Navigation", "Native-canvas menu groups studio commands.", true},
-		{"Dialog", "Navigation", "The About command opens a native-canvas modal.", true},
-		{"ListView", "Display", "Virtual rows show the bounded event history.", true},
-		{"LogPreview", "Components", "Shows the five latest job log lines.", false},
-		{"LogViewer", "Components", "Page through a temporary log, follow its tail and copy text.", false},
-		{"JobActions", "Components", "Simulate, start, cancel and retry one cooperative job.", false},
-		{"JobProgress", "Components", "Reports numeric progress and the terminal result.", false},
-		{"StatusBar", "Components", "Shows the active page, job state, feedback and event count.", false},
-		{"SearchBox", "Components", "An immediate local filter in the shell. Debounced component coverage is later.", true},
+const (
+	coveragePlanned      = "Planned"
+	coverageDemonstrated = "Demonstrated"
+	coveragePartial      = "Partial"
+)
+
+type catalogEntry struct {
+	id, category, coverage, note string
+	native                       widgetspec.Spec
+}
+
+func (e catalogEntry) matches(query string) bool {
+	text := strings.Join([]string{e.id, e.category, e.coverage, e.note, e.native.Name, e.native.Summary, e.native.Constructor}, " ")
+	return strings.Contains(strings.ToLower(text), query)
+}
+
+// Studio owns only the extent of its demonstrations and the mapping for
+// capabilities shown through a differently named public component.
+func studioCatalog(native yui.WidgetCatalog, demos []demo) (map[string]catalogEntry, []string, error) {
+	inventory := strings.Fields(coreInventory + " " + componentInventory)
+	entries := make(map[string]catalogEntry, len(inventory))
+	for _, id := range inventory {
+		if _, exists := entries[id]; exists {
+			return nil, nil, fmt.Errorf("duplicate Studio inventory ID %q", id)
+		}
+		spec, _ := native.Lookup(strings.ToLower(id))
+		entries[id] = catalogEntry{id: id, category: spec.Category, coverage: coveragePlanned, native: spec}
 	}
-	result := make(map[string]widgetSpec, len(specs))
-	for _, spec := range specs {
-		result[spec.id] = spec
+	mark := func(id, coverage string) error {
+		entry, exists := entries[id]
+		if !exists {
+			return fmt.Errorf("Studio demonstration references unknown inventory ID %q", id)
+		}
+		switch id {
+		case "LogPreview":
+			entry.native, _ = native.Lookup("logviewer")
+			entry.category = "Components"
+			entry.note = "The closed LogViewer shows the five latest entries."
+		case "SearchBox":
+			entry.native, _ = native.Lookup("textfield")
+			entry.category = "Components"
+			entry.note = "The shell uses TextField to filter the demo tree and catalog as you type."
+		}
+		if entry.native.ID == "" {
+			return fmt.Errorf("Studio demonstration %q has no native widget descriptor", id)
+		}
+		entry.coverage = coverage
+		entries[id] = entry
+		return nil
 	}
-	return result
+	for _, d := range demos {
+		for _, id := range d.widgets {
+			if err := mark(id, coverageDemonstrated); err != nil {
+				return nil, nil, fmt.Errorf("catalog for %s: %w", d.title, err)
+			}
+		}
+	}
+	shell := []string{"TreeView", "TabView", "SplitView", "Toolbar", "Menu", "Dialog", "ListView", "SearchBox", "StatusBar"}
+	for _, id := range shell {
+		coverage := coveragePartial
+		if id == "StatusBar" {
+			coverage = coverageDemonstrated
+		}
+		if err := mark(id, coverage); err != nil {
+			return nil, nil, fmt.Errorf("catalog for the Studio shell: %w", err)
+		}
+	}
+	return entries, shell, nil
 }
 
 func decodeArtwork() (image.Image, error) {
@@ -85,138 +99,133 @@ func decodeArtwork() (image.Image, error) {
 	return img, nil
 }
 
-func (s *studio) overview() widget.Widget {
-	var filters []widget.Widget
-	var selectors []*chip.Widget
+func (s *studio) overview() yui.Component {
 	categories := []string{"", "Inputs", "Layout", "Display", "Navigation", "Components"}
-	for _, id := range categories {
+	selectors := make([]yui.Value[bool], len(categories))
+	filters := make([]yui.Component, 0, len(categories))
+	for i, id := range categories {
 		name := id
 		if name == "" {
 			name = "All"
 		}
-		control := chip.New(chip.Label(name), chip.Selectable(true), chip.Selected(s.category == id),
-			chip.PainterOpt(material3.ChipPainter{Theme: s.widgetTheme}),
-			chip.OnSelectedChanged(func(selected bool) {
-				if selected {
-					s.category = id
-				} else {
-					s.category = ""
-				}
-				s.note("overview.category", "select", name)
-				for i, item := range selectors {
-					item.SetSelected(categories[i] == s.category)
-				}
-				s.catalogTiles.Replace(s.catalogGrid())
-			}))
-		selectors = append(selectors, control)
-		filters = append(filters, control)
+		selected := yui.NewValue(s.category.Get() == id)
+		selectors[i] = selected
+		filters = append(filters, yui.Chip(name, selected, func(on bool) {
+			next := id
+			if !on {
+				next = ""
+			}
+			s.category.Set(next)
+			s.note("overview.category", "select", name)
+			for i, item := range selectors {
+				item.Set(categories[i] == next)
+			}
+			s.replace(s.catalogTiles, s.catalogGrid())
+		}))
 	}
-	demonstrated := 0
-	for _, spec := range s.registry {
-		if !spec.partial {
-			demonstrated++
-		}
+	counts := make(map[string]int, 3)
+	for _, entry := range s.catalog {
+		counts[entry.coverage]++
 	}
-	art := &artworkView{ImageWidget: primitives.Image(nil).Alt("Teal glass and brushed metal shapes on a blue work surface"), original: s.artwork}
-	title := primitives.HBox(heading("Widget catalog"), badge.New(badge.Count(len(s.registry)), badge.Max(99),
-		badge.PainterOpt(material3.BadgePainter{Theme: s.widgetTheme}))).
-		Gap(10).CrossAlign(primitives.CrossAxisCenter)
-	s.catalogTiles = yui.Slot(s.catalogGrid())
-	total := len(strings.Fields(coreInventory)) + len(strings.Fields(componentInventory))
-	return primitives.VBox(heading("GoYUI Studio"), art, title,
-		primitives.Text(fmt.Sprintf("%d of %d in the Studio catalog · %d demonstrated", len(s.registry), total, demonstrated)),
-		wrapping(filters...), s.catalogTiles).
-		Gap(14).Padding(22).CrossAlign(primitives.CrossAxisStretch)
+	covered := counts[coverageDemonstrated] + counts[coveragePartial]
+	art := yui.Image(s.artwork, "Teal glass and brushed metal shapes on a blue work surface", 850, 270, 8)
+	title := yui.Row().Gap(10).Align(yui.Center).Children(heading("Widget catalog"), yui.Badge(yui.NewValue(covered), false))
+	s.catalogTiles = yui.NewRegion(s.catalogGrid())
+	return yui.Column().Gap(14).Padding(22).Children(heading("GoYUI Studio"), art, title,
+		yui.Text(fmt.Sprintf("%d of %d covered · %d demonstrated · %d partial · %d planned", covered, len(s.catalog),
+			counts[coverageDemonstrated], counts[coveragePartial], counts[coveragePlanned])),
+		wrapping(filters...), s.catalogTiles)
 }
 
-func (s *studio) catalogGrid() widget.Widget {
+func (s *studio) catalogGrid() yui.Component {
 	query := strings.ToLower(strings.TrimSpace(s.search.Get()))
-	var entries []widget.Widget
+	category := s.category.Get()
+	var entries []yui.Component
 	for _, id := range strings.Fields(coreInventory + " " + componentInventory) {
-		spec, registered := s.registry[id]
-		if s.category != "" && (!registered || spec.category != s.category) ||
-			!strings.Contains(strings.ToLower(id+" "+spec.summary), query) {
+		entry := s.catalog[id]
+		if (category != "" && entry.category != category) || !entry.matches(query) {
 			continue
 		}
-		status := "Planned"
-		if registered {
-			status = "Demonstrated"
-			if spec.partial {
-				status = "Partial"
-			}
-		}
-		entries = append(entries, s.card(label(id), primitives.Text(status).FontSize(12)))
+		entries = append(entries, card(label(entry.id), yui.Text(entry.coverage).Size(12)))
 	}
 	if len(entries) == 0 {
-		return primitives.Text("No matching widgets.")
+		return yui.Text("No matching widgets.")
 	}
-	return yui.Arrange(&layout.GridLayout{Columns: []layout.GridTrack{layout.FractionTrack(1), layout.FractionTrack(1)},
-		ColumnGap: 10, RowGap: 10}, layout.DefaultStyle(), entries...)
+	return yui.Grid(2).Gap(10).Children(entries...)
 }
 
-// The pinned Image widget supplies accessibility, but its Draw method paints
-// a placeholder. Studio uses the native public canvas to display the asset.
-type artworkView struct {
-	*primitives.ImageWidget
-	original image.Image
-	scaled   *image.RGBA
-}
-
-func (a *artworkView) Layout(_ widget.Context, c geometry.Constraints) geometry.Size {
-	width := min(float32(850), c.MaxWidth)
-	size := c.Constrain(geometry.Sz(width, min(width/2, 270)))
-	a.SetBounds(geometry.FromPointSize(a.Bounds().Min, size))
-	dst := image.Rect(0, 0, int(size.Width), int(size.Height))
-	if !dst.Empty() && (a.scaled == nil || a.scaled.Bounds() != dst) {
-		a.scaled = image.NewRGBA(dst)
-		src := a.original.Bounds()
-		if h := src.Dx() * dst.Dy() / dst.Dx(); h < src.Dy() {
-			src.Min.Y += (src.Dy() - h) / 2
-			src.Max.Y = src.Min.Y + h
-		}
-		draw.ApproxBiLinear.Scale(a.scaled, dst, a.original, src, draw.Src, nil)
-	}
-	return size
-}
-
-func (a *artworkView) Draw(_ widget.Context, canvas widget.Canvas) {
-	if a.scaled == nil {
-		return
-	}
-	canvas.PushClipRoundRect(a.Bounds(), 8)
-	canvas.DrawImage(a.scaled, a.Bounds().Min)
-	canvas.PopClip()
-}
-
-func (s *studio) documentation(d demo) widget.Widget {
-	rows := []widget.Widget{heading(d.title)}
+func (s *studio) documentation(d demo) yui.Component {
+	rows := []yui.Component{heading(d.title)}
 	for _, id := range d.widgets {
-		spec := s.registry[id]
-		rows = append(rows, s.card(label(spec.id), primitives.Text(spec.summary).FontSize(13)))
+		rows = append(rows, s.catalog[id].reference())
 	}
-	return primitives.VBox(rows...).Gap(12).Padding(22).CrossAlign(primitives.CrossAxisStretch)
+	if d.id == overviewID {
+		rows = append(rows, heading("Studio shell"))
+		for _, id := range s.shellWidgets {
+			rows = append(rows, s.catalog[id].reference())
+		}
+	}
+	return yui.Column().Gap(12).Padding(22).Children(rows...)
 }
 
-func (s *studio) sourcePane(name string) widget.Widget {
+func (entry catalogEntry) reference() yui.Component {
+	spec := entry.native
+	details := []yui.Component{label(entry.id), yui.Text(entry.coverage).Size(12), yui.Text(spec.Summary).Size(13)}
+	if entry.note != "" {
+		details = append(details, yui.Text(entry.note).Size(13))
+	}
+	details = append(details, yui.Text(spec.Example).Monospace().Size(13))
+	if len(spec.Properties) > 0 {
+		details = append(details, label("Properties"))
+		for _, prop := range spec.Properties {
+			text := fmt.Sprintf("%s (%s). %s", prop.Name, prop.Type, prop.Description)
+			if prop.Required {
+				text += " Required."
+			}
+			if prop.Default != "" {
+				text += " Default " + prop.Default + "."
+			}
+			if prop.Binding != "" {
+				text += " Binding direction is " + prop.Binding + "."
+			}
+			details = append(details, yui.Text(text).Size(13))
+		}
+	}
+	if len(spec.Events) > 0 {
+		details = append(details, label("Events"))
+		for _, event := range spec.Events {
+			details = append(details, yui.Text(fmt.Sprintf("%s (%s). %s", event.Name, event.Signature, event.Description)).Size(13))
+		}
+	}
+	for _, section := range []struct{ title, body string }{
+		{"Children and layout", spec.Children}, {"Availability", spec.Availability}, {"Lifecycle", spec.Lifecycle},
+		{"Accessibility", spec.Accessibility}, {"Limitations", spec.Limitations},
+	} {
+		if section.body != "" {
+			details = append(details, label(section.title), yui.Text(section.body).Size(13))
+		}
+	}
+	return card(details...)
+}
+
+func (s *studio) sourcePane(name string) yui.Component {
 	source, err := sources.ReadFile(name)
 	if err != nil {
-		return primitives.Text("Source unavailable: " + name)
+		return yui.Text("Source unavailable: " + name)
 	}
-	view := scrollview.New(codeText(string(source)), scrollview.DirectionOpt(scrollview.Both))
-	return primitives.VBox(primitives.HBox(label(name), s.action("Copy Go source", func() {
-		widget.ClipboardWrite(string(source))
-		s.message.Set("Go source copied.")
-	})).Gap(14).CrossAlign(primitives.CrossAxisCenter), primitives.Expanded(view)).
-		Gap(10).Padding(16).CrossAlign(primitives.CrossAxisStretch)
-}
-
-func codeText(text string) widget.Widget {
-	var rows []widget.Widget
-	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+	var rows []yui.Component
+	for _, line := range strings.Split(strings.TrimSuffix(string(source), "\n"), "\n") {
 		if line == "" {
 			line = " "
 		}
-		rows = append(rows, primitives.Text(strings.ReplaceAll(line, "\t", "    ")).FontFamily("Consolas").FontSize(12))
+		rows = append(rows, yui.Text(strings.ReplaceAll(line, "\t", "    ")).Monospace().Size(12))
 	}
-	return primitives.VBox(rows...).Gap(2)
+	view := yui.ScrollContent(yui.Column().Gap(2).Align(yui.Start).Children(rows...), true, nil)
+	return yui.Column().Gap(10).Padding(16).Children(yui.Row().Gap(14).Align(yui.Center).Children(label(name), action("Copy Go source", func() {
+		if err := s.app.CopyText(string(source)); err != nil {
+			s.message.Set(err.Error())
+			return
+		}
+		s.message.Set("Go source copied.")
+	})), yui.Expanded(view))
 }

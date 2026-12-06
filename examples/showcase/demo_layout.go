@@ -5,16 +5,6 @@ import (
 	"strconv"
 
 	yui "github.com/archeopternix/goyui"
-	"github.com/gogpu/ui/core/badge"
-	"github.com/gogpu/ui/core/button"
-	"github.com/gogpu/ui/core/checkbox"
-	"github.com/gogpu/ui/core/dropdown"
-	"github.com/gogpu/ui/core/scrollview"
-	"github.com/gogpu/ui/core/textfield"
-	"github.com/gogpu/ui/layout"
-	"github.com/gogpu/ui/primitives"
-	"github.com/gogpu/ui/theme/material3"
-	"github.com/gogpu/ui/widget"
 )
 
 type layoutSettings struct {
@@ -60,7 +50,7 @@ func (d *layoutDemo) reset() {
 	d.wrap.Set(d.current.wrap)
 	d.feedback.Set("")
 	d.activations.Set(0)
-	d.studio.layoutView.Replace(d.sample(d.current))
+	d.studio.replace(d.studio.layoutView, d.sample(d.current))
 }
 
 func boundedInt(name, value string, low, high int) (int, error) {
@@ -95,83 +85,56 @@ func (d *layoutDemo) apply() {
 		d.feedback.Set("Preview is up to date.")
 		return
 	}
-	view := d.sample(next)
-	d.studio.layoutView.Replace(view)
+	if err := d.studio.layoutView.Replace(d.sample(next)); err != nil {
+		d.feedback.Set(err.Error())
+		return
+	}
 	d.current = next
 	d.feedback.Set("Preview updated.")
 	d.studio.note("layout.settings", "apply", fmt.Sprintf("%d tracks · %d padding · %d gap · %d grow", next.columns, next.padding, next.gap, next.grow))
 }
 
-func (d *layoutDemo) inspector() widget.Widget {
-	field := func(title string, value yui.Value[string]) widget.Widget {
-		return primitives.VBox(label(title), d.studio.field(textfield.A11yLabel(title), textfield.ValueSignal(value),
-			textfield.MaxLength(5), textfield.OnSubmit(func(string) { d.apply() }))).
-			Gap(4).CrossAlign(primitives.CrossAxisStretch)
+func (d *layoutDemo) inspector() yui.Component {
+	field := func(title string, value yui.Value[string]) yui.Component {
+		return yui.TextField(title).Bind(value).MaxLength(5).OnSubmit(func(string) { d.apply() })
 	}
-	return primitives.VBox(field("Padding · 0–40", d.padding), field("Gap · 0–32", d.gap),
+	return yui.Column().Gap(10).Children(field("Padding · 0–40", d.padding), field("Gap · 0–32", d.gap),
 		field("Grid columns · 1–4", d.columns), field("Flex grow · 0–4", d.grow), label("Alignment"),
-		dropdown.New(dropdown.Items("Start", "Center", "End"), dropdown.SelectedSignal(d.align), dropdown.A11yHint("Cross-axis alignment"),
-			dropdown.PainterOpt(material3.DropdownPainter{Theme: d.studio.widgetTheme})),
-		checkbox.New(checkbox.Label("Wrap flex items"), checkbox.CheckedSignal(d.wrap),
-			checkbox.PainterOpt(material3.CheckboxPainter{Theme: d.studio.widgetTheme})),
-		d.studio.action("Apply layout", d.apply, button.VariantOpt(button.Filled)),
-		bindText(primitives.TextFn(d.feedback.Get).FontSize(13), watch(d.feedback))).
-		Gap(10).CrossAlign(primitives.CrossAxisStretch)
+		yui.DropdownWith("", "Cross-axis alignment", []string{"Start", "Center", "End"}, d.align, nil),
+		yui.Checkbox("Wrap flex items", d.wrap), action("Apply layout", d.apply).Primary(), yui.BoundLabel(d.feedback))
 }
-
-func (d *layoutDemo) preview() widget.Widget {
-	d.studio.layoutView = yui.Slot(d.sample(d.current))
-	return primitives.VBox(heading("Layout playground"), d.studio.layoutView).
-		Padding(22).Gap(14).CrossAlign(primitives.CrossAxisStretch)
+func (d *layoutDemo) preview() yui.Component {
+	d.studio.layoutView = yui.NewRegion(d.sample(d.current))
+	return yui.Column().Padding(22).Gap(14).Children(heading("Layout playground"), d.studio.layoutView)
 }
-
-func (d *layoutDemo) sample(cfg layoutSettings) widget.Widget {
+func (d *layoutDemo) sample(cfg layoutSettings) yui.Component {
 	s := d.studio
-	gap, padding := float32(cfg.gap), float32(cfg.padding)
-	align := []primitives.CrossAxisAlignment{primitives.CrossAxisStart, primitives.CrossAxisCenter, primitives.CrossAxisEnd}[cfg.align]
-	tile := func(text string) *primitives.BoxWidget {
-		return primitives.Box(label(text)).PaddingXY(12, 9).
-			Background(s.palette.Colors.Primary.WithAlpha(0.12)).Rounded(5)
+	align := []yui.Alignment{yui.Start, yui.Center, yui.End}[cfg.align]
+	tile := func(text string, width int) yui.Component {
+		return yui.Box(yui.BoxStyle{Width: width, PaddingX: 12, PaddingY: 9, Radius: 5, Surface: yui.AccentTint}, label(text))
 	}
-	row := primitives.HBox(tile("Fixed"), primitives.Expanded(tile("Expanded")), tile("Fixed")).
-		Gap(gap).Padding(padding).CrossAlign(align)
-	column := primitives.VBox(tile("First"), tile("Second")).Gap(gap).Padding(padding).CrossAlign(align)
-	tracks := make([]layout.GridTrack, cfg.columns)
-	for i := range tracks {
-		tracks[i] = layout.FractionTrack(1)
-	}
-	var cells []widget.Widget
+	row := yui.Row().Gap(cfg.gap).Padding(cfg.padding).Align(align).Children(tile("Fixed", 0), yui.Expanded(tile("Expanded", 0)), tile("Fixed", 0))
+	column := yui.Column().Gap(cfg.gap).Padding(cfg.padding).Align(align).Children(tile("First", 0), tile("Second", 0))
+	cells := make([]yui.Component, 0, 8)
 	for i := 1; i <= 8; i++ {
-		cells = append(cells, tile(fmt.Sprintf("Cell %d", i)))
+		cells = append(cells, tile(fmt.Sprintf("Cell %d", i), 0))
 	}
-	grid := yui.Arrange(&layout.GridLayout{Columns: tracks, ColumnGap: gap, RowGap: gap}, layout.DefaultStyle(), cells...)
-	flexStyle := layout.DefaultStyle()
-	flexStyle.Gap = gap
-	if cfg.wrap {
-		flexStyle.FlexWrap = layout.FlexWrapOn
-	}
-	flexStyle.AlignItems = []layout.AlignItems{layout.AlignItemsStart, layout.AlignItemsCenter, layout.AlignItemsEnd}[cfg.align]
-	flex := yui.Arrange(&layout.FlexLayout{}, flexStyle,
-		tile("Grow").Width(120), tile("Item two").Width(120), tile("Item three").Width(120), tile("Item four").Width(120)).
-		ChildStyles(layout.DefaultStyle().WithFlex(float32(cfg.grow), 1, layout.Auto()))
-	activate := s.action("Activate card", func() {
+	grid := yui.Grid(cfg.columns).Gap(cfg.gap).Padding(cfg.padding).Children(cells...)
+	flex := yui.Flex(cfg.gap, cfg.wrap, align,
+		yui.FlexItem{Content: tile("Grow", 120), Grow: float32(cfg.grow)}, yui.FlexItem{Content: tile("Item two", 120)},
+		yui.FlexItem{Content: tile("Item three", 120)}, yui.FlexItem{Content: tile("Item four", 120)})
+	activate := action("Activate card", func() {
 		d.activations.Set(d.activations.Get() + 1)
 		s.note("layout.stack.action", "activate", fmt.Sprint(d.activations.Get()))
 	})
-	stack := yui.Arrange(&layout.StackLayout{Direction: layout.StackZ, Alignment: layout.StackAlignEnd}, layout.DefaultStyle(),
-		primitives.Box(activate).Height(66).PaddingXY(10, 4).Background(s.palette.Colors.Primary.WithAlpha(0.12)).Rounded(5),
-		badge.New(badge.CountSignal(d.activations), badge.ShowZero(true), badge.Max(99),
-			badge.PainterOpt(material3.BadgePainter{Theme: s.widgetTheme})))
-	lines := make([]widget.Widget, 0, 18)
+	stack := yui.Stack(yui.End, yui.Box(yui.BoxStyle{Height: 66, PaddingX: 10, PaddingY: 4, Radius: 5, Surface: yui.AccentTint}, activate),
+		yui.Badge(d.activations, true))
+	lines := make([]yui.Component, 0, 18)
 	for i := 1; i <= 18; i++ {
-		lines = append(lines, primitives.Text(fmt.Sprintf("Overflow row %02d", i)).FontSize(13))
+		lines = append(lines, yui.Text(fmt.Sprintf("Overflow row %02d", i)).Size(13))
 	}
-	overflow := scrollview.New(primitives.VBox(lines...).Gap(8), scrollview.OnScroll(func(_, y float32) {
-		s.note("layout.scroll", "scroll", fmt.Sprintf("%.0f dp", y))
-	}))
-	return primitives.VBox(s.card(label("HBox · Expanded"), row), s.card(label("VBox"), column),
-		s.card(label("Grid"), primitives.Box(grid).Padding(padding).CrossAlign(primitives.CrossAxisStretch)),
-		s.card(label("Flexbox"), primitives.Box(flex).Padding(padding).CrossAlign(primitives.CrossAxisStretch)),
-		s.card(label("Stack"), stack), s.card(label("ScrollView"), primitives.Box(overflow).Height(140))).
-		Gap(14).CrossAlign(primitives.CrossAxisStretch)
+	overflow := yui.ScrollContent(yui.Column().Gap(8).Children(lines...), false, func(_, y float32) { s.note("layout.scroll", "scroll", fmt.Sprintf("%.0f dp", y)) })
+	return yui.Column().Gap(14).Children(card(label("HBox · Expanded"), row), card(label("VBox"), column), card(label("Grid"), grid),
+		card(label("Flexbox"), yui.Column().Padding(cfg.padding).Children(flex)), card(label("Stack"), stack),
+		card(label("ScrollView"), frame(0, 140, overflow)))
 }

@@ -57,8 +57,8 @@ func (p *Pane) Replace(child widget.Widget) {
 				}
 				focused = parent.Parent()
 			}
+			widget.UnmountTree(current)
 		}
-		widget.UnmountTree(current)
 	}
 	p.children = nil
 	if child != nil {
