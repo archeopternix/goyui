@@ -111,7 +111,7 @@ func CropEditor(src image.Image, label string, selection yui.Value[image.Rectang
 		publish(next)
 	}
 	field := func(label string, value yui.Value[int], min, max int) *yui.TextFieldBuilder {
-		return widgetutil.IntegerField(label, value, min, max, func(int) { change() })
+		return yui.IntegerField(label, value, min, max, func(int) { change() })
 	}
 	left := field("Left", x, bounds.Min.X, bounds.Max.X-1)
 	top := field("Top", y, bounds.Min.Y, bounds.Max.Y-1)

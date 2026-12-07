@@ -16,5 +16,6 @@
 // request, so search providers should honor the context. Choice IDs are stable
 // across selection and lookup results.
 //
-// Call [Register] to include business descriptors in a widget catalog.
+// GoYUI's default catalog includes business descriptors. Call [Register]
+// to add the group separately.
 package business

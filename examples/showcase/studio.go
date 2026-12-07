@@ -8,8 +8,6 @@ import (
 	"time"
 
 	yui "github.com/archeopternix/goyui"
-	"github.com/archeopternix/goyui/business"
-	"github.com/archeopternix/goyui/media"
 )
 
 const (
@@ -68,12 +66,6 @@ func newStudio(ctx context.Context) (*studio, error) {
 	var registry yui.WidgetRegistry
 	if err := yui.RegisterBuiltins(&registry); err != nil {
 		return nil, fmt.Errorf("register native widgets: %w", err)
-	}
-	if err := business.Register(&registry); err != nil {
-		return nil, fmt.Errorf("register business widgets: %w", err)
-	}
-	if err := media.Register(&registry); err != nil {
-		return nil, fmt.Errorf("register media widgets: %w", err)
 	}
 	s := &studio{
 		ctx: ctx, app: yui.NewDesktop("GoYUI Studio", 1440, 900, 900, 650), artwork: art,

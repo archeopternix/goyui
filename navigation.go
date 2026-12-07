@@ -5,9 +5,10 @@ import (
 	"slices"
 
 	"github.com/gogpu/ui/core/button"
-	"github.com/gogpu/ui/core/dialog"
+	"github.com/gogpu/ui/core/collapsible"
 	"github.com/gogpu/ui/core/listview"
 	"github.com/gogpu/ui/core/menu"
+	"github.com/gogpu/ui/core/popover"
 	"github.com/gogpu/ui/core/splitview"
 	"github.com/gogpu/ui/core/tabview"
 	"github.com/gogpu/ui/core/treeview"
@@ -211,24 +212,48 @@ func Toolbar(height int, actions ...ToolAction) Component {
 	})
 }
 
-// Alert displays an informational native dialog on the UI thread.
-func (a *App) Alert(title, message string) {
-	a.AlertWithOptions(title, message, DialogOptions{})
+// Collapsible creates a section with a bound expanded state.
+func Collapsible(title string, expanded Value[bool], content Component, onToggle func(bool)) Component {
+	return composition{[]Component{content}, func(p painters, children []widget.Widget) widget.Widget {
+		return collapsible.New(collapsible.Title(title), collapsible.ExpandedSignal(expanded), collapsible.Content(children[0]),
+			collapsible.OnToggle(onToggle), collapsible.PainterOpt(material3.CollapsiblePainter{Theme: p.material}))
+	}}
 }
 
-// AlertWithOptions displays a message with configurable dismissal.
-func (a *App) AlertWithOptions(title, message string, dismissal DialogOptions) {
-	style := a.contentStyle
-	if style.material == nil {
-		_, style, _ = Fluent.resolve()
+// Popover anchors dismissible content to a trigger component.
+func Popover(label string, content Component, onShow, onHide func()) Component {
+	return composition{[]Component{content}, func(p painters, children []widget.Widget) widget.Widget {
+		view := &anchoredPopover{}
+		view.Widget = button.New(button.TextOpt(label), button.VariantOpt(button.Outlined), button.SizeOpt(button.Small),
+			button.PainterOpt(p.button), button.OnClick(func() {
+				if view.ctx != nil {
+					view.overlay.Toggle(view.ctx)
+				}
+			}))
+		view.overlay = popover.NewPopover(popover.TriggerWidget(view.Widget), popover.Content(children[0]), popover.ContentSize(270, 100),
+			popover.OnShow(onShow), popover.OnHide(onHide), popover.PainterOpt(material3.PopoverPainter{Theme: p.material}))
+		return view
+	}}
+}
+
+type anchoredPopover struct {
+	*button.Widget
+	overlay *popover.Popover
+	ctx     widget.Context
+}
+
+func (p *anchoredPopover) Mount(ctx widget.Context) {
+	p.ctx = ctx
+	p.Widget.Mount(ctx)
+}
+
+func (p *anchoredPopover) Unmount() {
+	if p.ctx != nil {
+		p.overlay.Hide(p.ctx)
+		p.ctx = nil
 	}
-	options := append(dismissal.native(), dialog.Title(title), dialog.MaxWidth(420),
-		dialog.Actions(dialog.Action{Label: "Close", Default: true}),
-		dialog.PainterOpt(material3.DialogPainter{Theme: style.material}))
-	if message != "" {
-		options = append(options, dialog.Content(primitives.Text(message)))
-	}
-	dialog.New(options...).Show(a.Context())
+	p.overlay.Unmount()
+	p.Widget.Unmount()
 }
 
 // List displays a virtualized list of text rows with a single selection.

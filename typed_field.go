@@ -1,6 +1,27 @@
 package yui
 
-import "github.com/gogpu/ui/widget"
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/gogpu/ui/widget"
+)
+
+// IntegerField edits a signed integer within the inclusive range.
+func IntegerField(label string, value Value[int], minimum, maximum int, onChange func(int)) *TextFieldBuilder {
+	return TypedTextField(label, value, strconv.Itoa, func(text string) (int, error) {
+		number, err := strconv.Atoi(strings.TrimSpace(text))
+		if err != nil {
+			return 0, errors.New("enter a whole number")
+		}
+		if number < minimum || number > maximum {
+			return 0, fmt.Errorf("enter a value from %d to %d", minimum, maximum)
+		}
+		return number, nil
+	}, onChange)
+}
 
 // TypedTextField binds valid parsed edits to a value and retains invalid text as a draft.
 func TypedTextField[T comparable](label string, value Value[T], format func(T) string, parse func(string) (T, error), onChange func(T)) *TextFieldBuilder {

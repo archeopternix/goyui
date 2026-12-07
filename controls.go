@@ -342,7 +342,9 @@ func (s textFieldSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget
 		content = primitives.VBox(primitives.Text(s.label), field).Gap(4).CrossAlign(primitives.CrossAxisStretch)
 	}
 	if s.watch != nil {
-		return &mountedPane{Pane: Slot(content), watch: func(*Pane, widget.Context) widget.Unbinder { return s.watch() }}
+		pane := Slot(content)
+		pane.watch = s.watch
+		return pane
 	}
 	return content
 }

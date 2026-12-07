@@ -6,13 +6,12 @@ import (
 	"github.com/archeopternix/goyui/widgetspec"
 )
 
-// Business returns the descriptors for optional business widgets.
+// Business returns the descriptors for business widgets.
 func Business() []widgetspec.Spec {
 	return inventory("Business", []inventoryWidget{
 		{"form", "Form", "Validate fields and submit or reset host-owned values.", "business.Form(fields, submit, reset)", "submit func() error;reset func()", ""},
 		{"formfield", "Form field", "Display an input with a label and validation message.", "business.FormField(field, problem)", "", ""},
 		{"validationsummary", "Validation summary", "Select a validation issue to focus its field.", "business.ValidationSummary(issues, focus)", "select func(string)", ""},
-		{"integerfield", "Integer field", "Edit a signed integer within inclusive bounds.", "business.IntegerField(label, count, -10, 100, changed)", "change func(int)", ""},
 		{"decimalfield", "Decimal field", "Edit an exact base-ten amount.", "business.DecimalField(label, amount, '.', changed)", "change func(Decimal)", "Specify a dot or comma decimal separator."},
 		{"currencyfield", "Currency field", "Bind an exact amount and a separate currency code.", "business.CurrencyField(label, amount, currency, codes, '.', changed)", "change func(Decimal, string)", "The host supplies currency codes."},
 		{"percentagefield", "Percentage field", "Edit exact percentage points.", "business.PercentageField(label, percent, '.', changed)", "change func(Decimal)", "A value of 25 means 25 percent."},
@@ -32,7 +31,7 @@ func Business() []widgetspec.Spec {
 	})
 }
 
-// Media returns the descriptors for optional media widgets.
+// Media returns the descriptors for media widgets.
 func Media() []widgetspec.Spec {
 	return inventory("Media", []inventoryWidget{
 		{"imageviewer", "Image viewer", "Fit, zoom and pan a raster image.", "media.ImageViewer(source, label, view, changed)", "change func(ImageView)", "Use DecodeImage for bounded JPEG, PNG or GIF decoding."},

@@ -15,5 +15,6 @@
 // Publish immutable state and frames on the UI thread and close the transport
 // through the application lifecycle.
 //
-// Call [Register] to include media descriptors in a widget catalog.
+// GoYUI's default catalog includes media descriptors. Call [Register]
+// to add the group separately.
 package media

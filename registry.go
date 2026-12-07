@@ -16,14 +16,22 @@ type WidgetRegistry struct {
 	specs map[string]widgetspec.Spec
 }
 
-// RegisterBusinessWidgets adds the optional business widget descriptors.
+// RegisterBusinessWidgets adds any missing business widget descriptors.
 func RegisterBusinessWidgets(r *WidgetRegistry) error {
-	return r.register(widgetinventory.Business(), false)
+	return r.register(r.missingGroupSpecs(widgetinventory.Business()), false)
 }
 
-// RegisterMediaWidgets adds the optional media widget descriptors.
+// RegisterMediaWidgets adds any missing media widget descriptors.
 func RegisterMediaWidgets(r *WidgetRegistry) error {
-	return r.register(widgetinventory.Media(), false)
+	return r.register(r.missingGroupSpecs(widgetinventory.Media()), false)
+}
+
+func (r *WidgetRegistry) missingGroupSpecs(specs []widgetspec.Spec) []widgetspec.Spec {
+	// These IDs are reserved for bundled descriptors. External IDs are namespaced.
+	return slices.DeleteFunc(specs, func(spec widgetspec.Spec) bool {
+		_, exists := r.specs[spec.ID]
+		return exists
+	})
 }
 
 // RegisterAll adds descriptors as a batch. External IDs must be namespaced.
@@ -135,7 +143,7 @@ func builtin(id, name, category, summary, example string) widgetspec.Spec {
 		Lifecycle: "Create and update widgets on the UI thread. Widget subscriptions are released on unmount."}
 }
 
-// RegisterBuiltins adds descriptors for GoYUI's core widgets and general components.
+// RegisterBuiltins adds descriptors for core, business, and media widgets in one batch.
 func RegisterBuiltins(r *WidgetRegistry) error {
 	filePicker := builtin("filepicker", "File picker", "Components", "Select and validate a single input file.", `yui.FilePicker(app, "Choose input", path, ".txt").Button()`)
 	directoryPicker := builtin("directorypicker", "Directory picker", "Components", "Select a single directory.", `yui.DirectoryPicker(app, "Choose folder", path).Button()`)
@@ -150,6 +158,7 @@ func RegisterBuiltins(r *WidgetRegistry) error {
 		builtin("dropdown", "Dropdown", "Inputs", "Select a label and bind its index.", `yui.Dropdown("Format", formats, selected)`),
 		builtin("slider", "Slider", "Inputs", "Select a value in a numeric range.", `yui.Slider("Intensity", 0, 100, 1, level, nil)`),
 		builtin("textfield", "Text field", "Inputs", "Edit, validate, and submit a single line of bound text.", `yui.TextField("Name").Bind(name)`),
+		builtin("integerfield", "Integer field", "Inputs", "Edit a signed integer within inclusive bounds.", `yui.IntegerField("Count", count, -10, 100, changed)`),
 		builtin("textarea", "Text area", "Inputs", "Edit multiline text with a two-way binding.", `yui.TextArea("Notes", notes)`),
 		builtin("text", "Text", "Display", "Show text from a read-only signal.", "yui.BoundLabel(status)"),
 		builtin("image", "Image", "Display", "Display a raster image with alternative text.", `yui.Image(image, "Sample artwork", 850, 270, 8)`),
@@ -202,5 +211,7 @@ func RegisterBuiltins(r *WidgetRegistry) error {
 	for i := range specs {
 		describeBuiltin(&specs[i])
 	}
+	specs = append(specs, r.missingGroupSpecs(widgetinventory.Business())...)
+	specs = append(specs, r.missingGroupSpecs(widgetinventory.Media())...)
 	return r.register(specs, false)
 }

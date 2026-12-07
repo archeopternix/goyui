@@ -60,11 +60,11 @@ go run ./examples/extensions -catalog
 go run ./examples/extensions -describe example.counter-panel
 ```
 
-## Optional business and media widgets
+## Business and media widgets
 
-Import `github.com/archeopternix/goyui/business` for the 20 business widgets and `github.com/archeopternix/goyui/media` for the 11 media widgets. Call `business.Register` or `media.Register` to add their descriptors to a catalog. GoYUI Studio includes both groups on its Widget registry page.
+Import `github.com/archeopternix/goyui/business` for business widgets and `github.com/archeopternix/goyui/media` for media widgets. `yui.RegisterBuiltins` includes both groups in the catalog. Use `business.Register` or `media.Register` when registering a group separately.
 
-Existing callers should qualify optional constructors and domain types with `business` or `media`. Lookup and playback now take the app as the first argument, for example `business.LookupField(app, ctx, ...)` and `media.VideoPlayer(app, ctx, ...)`. Core builders and widget IDs retain their existing names.
+Use `yui.IntegerField` in place of `business.IntegerField`. The catalog ID stays `integerfield`. Lookup and playback take the app as the first argument, for example `business.LookupField(app, ctx, ...)` and `media.VideoPlayer(app, ctx, ...)`.
 
 `DecimalField` and `CurrencyField` use exact decimal values with a dot or comma separator. `PercentageField` uses percentage points. Date fields use calendar dates without time zones. Keep password values out of application logs.
 
@@ -74,29 +74,28 @@ The [core](doc.go), [business](business/doc.go), [media](media/doc.go), and [Stu
 
 ## Widget list
 
-Core widgets link to usage in Studio or File Job. Business and Media widgets link to the Go snippets shown in Studio’s Widget registry.
+Core widgets link to usage in the repository. Business and Media widgets link to the Go snippets shown in Studio’s Widget registry.
 
 ### Business
 
-- [Address form](internal/widgetinventory/inventory.go#L30)
-- [Auto-complete](internal/widgetinventory/inventory.go#L24)
-- [Currency field](internal/widgetinventory/inventory.go#L17)
-- [Date field](internal/widgetinventory/inventory.go#L21)
-- [Date range field](internal/widgetinventory/inventory.go#L22)
-- [Decimal field](internal/widgetinventory/inventory.go#L16)
-- [Editable data table](internal/widgetinventory/inventory.go#L26)
-- [Email field](internal/widgetinventory/inventory.go#L20)
-- [Filter bar](internal/widgetinventory/inventory.go#L27)
+- [Address form](internal/widgetinventory/inventory.go#L29)
+- [Auto-complete](internal/widgetinventory/inventory.go#L23)
+- [Currency field](internal/widgetinventory/inventory.go#L16)
+- [Date field](internal/widgetinventory/inventory.go#L20)
+- [Date range field](internal/widgetinventory/inventory.go#L21)
+- [Decimal field](internal/widgetinventory/inventory.go#L15)
+- [Editable data table](internal/widgetinventory/inventory.go#L25)
+- [Email field](internal/widgetinventory/inventory.go#L19)
+- [Filter bar](internal/widgetinventory/inventory.go#L26)
 - [Form](internal/widgetinventory/inventory.go#L12)
 - [Form field](internal/widgetinventory/inventory.go#L13)
-- [Integer field](internal/widgetinventory/inventory.go#L15)
-- [Kanban board](internal/widgetinventory/inventory.go#L31)
-- [Lookup field](internal/widgetinventory/inventory.go#L25)
-- [Master detail](internal/widgetinventory/inventory.go#L28)
-- [Multi-select](internal/widgetinventory/inventory.go#L23)
-- [Pagination](internal/widgetinventory/inventory.go#L29)
-- [Password field](internal/widgetinventory/inventory.go#L19)
-- [Percentage field](internal/widgetinventory/inventory.go#L18)
+- [Kanban board](internal/widgetinventory/inventory.go#L30)
+- [Lookup field](internal/widgetinventory/inventory.go#L24)
+- [Master detail](internal/widgetinventory/inventory.go#L27)
+- [Multi-select](internal/widgetinventory/inventory.go#L22)
+- [Pagination](internal/widgetinventory/inventory.go#L28)
+- [Password field](internal/widgetinventory/inventory.go#L18)
+- [Percentage field](internal/widgetinventory/inventory.go#L17)
 - [Validation summary](internal/widgetinventory/inventory.go#L14)
 
 ### Components
@@ -132,9 +131,10 @@ Core widgets link to usage in Studio or File Job. Business and Media widgets lin
 
 ### Inputs
 
-- [Button](examples/showcase/studio.go#L327)
+- [Button](examples/showcase/studio.go#L319)
 - [Checkbox](examples/showcase/demo_input.go#L80)
 - [Dropdown](examples/showcase/demo_input.go#L84)
+- [Integer field](media/edit.go#L114)
 - [Radio](examples/showcase/demo_input.go#L82)
 - [Slider](examples/showcase/demo_input.go#L61)
 - [Text area](examples/showcase/demo_input.go#L78)
@@ -156,17 +156,17 @@ Core widgets link to usage in Studio or File Job. Business and Media widgets lin
 
 ### Media
 
-- [Audio player](internal/widgetinventory/inventory.go#L45)
-- [Audio waveform](internal/widgetinventory/inventory.go#L46)
-- [Color adjustment](internal/widgetinventory/inventory.go#L48)
-- [Crop editor](internal/widgetinventory/inventory.go#L47)
-- [Histogram](internal/widgetinventory/inventory.go#L42)
-- [Image comparison](internal/widgetinventory/inventory.go#L41)
-- [Image gallery](internal/widgetinventory/inventory.go#L40)
-- [Image viewer](internal/widgetinventory/inventory.go#L38)
-- [Thumbnail](internal/widgetinventory/inventory.go#L39)
-- [Timeline](internal/widgetinventory/inventory.go#L43)
-- [Video player](internal/widgetinventory/inventory.go#L44)
+- [Audio player](internal/widgetinventory/inventory.go#L44)
+- [Audio waveform](internal/widgetinventory/inventory.go#L45)
+- [Color adjustment](internal/widgetinventory/inventory.go#L47)
+- [Crop editor](internal/widgetinventory/inventory.go#L46)
+- [Histogram](internal/widgetinventory/inventory.go#L41)
+- [Image comparison](internal/widgetinventory/inventory.go#L40)
+- [Image gallery](internal/widgetinventory/inventory.go#L39)
+- [Image viewer](internal/widgetinventory/inventory.go#L37)
+- [Thumbnail](internal/widgetinventory/inventory.go#L38)
+- [Timeline](internal/widgetinventory/inventory.go#L42)
+- [Video player](internal/widgetinventory/inventory.go#L43)
 
 ### Navigation
 

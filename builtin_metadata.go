@@ -27,6 +27,12 @@ func describeBuiltin(spec *widgetspec.Spec) {
 		spec.Events = append(spec.Events, widgetspec.Event{Name: name, Signature: signature, Description: description})
 	}
 	switch spec.ID {
+	case "integerfield":
+		argument("label", "string", "Label displayed above the field.")
+		binding("value", "Value[int]", "Publish valid integer edits and observe external updates.", twoWay)
+		argument("minimum", "int", "Inclusive minimum value.")
+		argument("maximum", "int", "Inclusive maximum value.")
+		handle("onChange", "func(int)", "Called after a valid edit changes the value.")
 	case "gridview":
 		binding("rows", "ReadonlySignal[[]string]", "Supply the text for each virtual cell.", toWidget)
 		binding("selected", "Value[int]", "Share the selected index. Use -1 to clear selection.", twoWay)

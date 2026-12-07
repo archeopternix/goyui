@@ -15,6 +15,7 @@ type Pane struct {
 	style    layout.Style
 	styles   []layout.Style
 	ctx      widget.Context
+	watch    func() widget.Unbinder
 }
 
 // Arrange creates a pane using a GoGPU/UI layout algorithm.
@@ -77,7 +78,14 @@ func (p *Pane) Replace(child widget.Widget) {
 }
 
 // Mount captures the UI context for scoped subtree replacements.
-func (p *Pane) Mount(ctx widget.Context) { p.ctx = ctx }
+func (p *Pane) Mount(ctx widget.Context) {
+	p.ctx = ctx
+	if p.watch != nil {
+		if stop := p.watch(); stop != nil {
+			p.AddBinding(stop)
+		}
+	}
+}
 
 // Unmount releases the UI context.
 func (p *Pane) Unmount() { p.ctx = nil }

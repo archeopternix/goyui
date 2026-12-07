@@ -16,9 +16,8 @@
 // cancellation. [LogViewer] reads a bounded preview and pages from the
 // file-backed log. The host chooses the output policy and owns its files.
 //
-// [RegisterBuiltins] adds metadata to a [WidgetRegistry] for catalog and
-// documentation consumers. Native Go constructors work without registration.
-// Public extension IDs are namespaced. Register the optional widget groups
-// through the business and media packages when their descriptors are needed.
+// [RegisterBuiltins] adds core, business, and media metadata to a
+// [WidgetRegistry]. Native Go constructors work without registration.
+// Public extension IDs are namespaced.
 // [MarkdownViewer] and [CodeBlock] display documentation and source in native UI.
 package yui

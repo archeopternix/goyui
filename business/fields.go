@@ -144,11 +144,6 @@ func (f Field) validationError() error {
 	return nil
 }
 
-// IntegerField edits a signed integer within the inclusive range.
-func IntegerField(label string, value yui.Value[int], minimum, maximum int, onChange func(int)) *yui.TextFieldBuilder {
-	return widgetutil.IntegerField(label, value, minimum, maximum, onChange)
-}
-
 // Decimal is an exact base-ten number. Its zero value represents zero.
 type Decimal struct{ digits string }
 
