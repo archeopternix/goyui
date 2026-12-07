@@ -74,7 +74,7 @@ func describeBuiltin(spec *widgetspec.Spec) {
 		handle("finish", "func()", "Called when the final step passes validation.")
 		handle("cancel", "func()", "Called after the wizard returns to the first step.")
 	case "markdownviewer":
-		argument("markdown", "string", "Supply headings, prose and fenced code.")
+		argument("markdown", "string", "Supply headings, prose, nested bullet lists and fenced code.")
 		spec.Limitations = "Inline markup stays literal and external links are inert."
 	case "repaintboundary":
 		argument("content", "Component", "Supply the subtree to cache.")
@@ -85,7 +85,11 @@ func describeBuiltin(spec *widgetspec.Spec) {
 		binding("position", "ReadonlySignal[float64]", "Set a horizontal position from 0 to 1.", toWidget)
 		handle("onError", "func(error)", "Called once if rendering fails.")
 		spec.Availability = "Requires a desktop renderer with an offscreen GPU texture provider."
-	case "notification", "toast":
+	case "notification":
+		property("severity", "NotificationSeverity", "Use NotificationWithSeverity for a blue, yellow or red accent.", "")
+		argument("message", "string", "Message to display.")
+		handle("dismiss", "func()", "Called when the user dismisses the message.")
+	case "toast":
 		argument("message", "string", "Message to display.")
 		handle("dismiss", "func()", "Called when the user dismisses the message.")
 	case "button":
@@ -204,6 +208,7 @@ func describeBuiltin(spec *widgetspec.Spec) {
 	case "dialog":
 		argument("title", "string", "Title shown above the message.")
 		argument("message", "string", "Optional informational text.")
+		property("options", "DialogOptions", "Use the WithOptions methods to control backdrop and Escape dismissal.", "")
 		spec.Limitations = "Alert presents an informational dialog with a Close action."
 	case "listview":
 		binding("rows", "ReadonlySignal[[]string]", "Supply the visible dataset as a snapshot.", toWidget)

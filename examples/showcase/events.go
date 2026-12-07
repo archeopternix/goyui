@@ -1,4 +1,4 @@
-package showcase
+package main
 
 import (
 	"fmt"
@@ -147,5 +147,5 @@ func (e *eventMonitor) panel() yui.Component {
 			}
 			s.message.Set("Event copied.")
 		}))
-	return yui.Box(yui.BoxStyle{Gap: 5, PaddingX: 12, PaddingY: 8, Surface: yui.Raised, Align: yui.Stretch}, controls, frame(0, 104, rows))
+	return yui.Box(yui.BoxStyle{Gap: 5, PaddingX: 12, PaddingY: 8, Surface: yui.Raised, Align: yui.Stretch}, controls, frame(0, 104, yui.Outline(rows)))
 }

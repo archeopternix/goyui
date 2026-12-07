@@ -1,4 +1,4 @@
-package showcase
+package main
 
 import (
 	"fmt"
@@ -56,13 +56,18 @@ func (d *registryDemo) selectRow(index int) {
 	if index < 0 || index >= len(d.filtered) {
 		d.selected.Set(-1)
 		d.selectedID.Set("")
-		d.studio.replace(d.details, yui.Text("No matching descriptions."))
+		d.studio.replace(d.details, registryDetails(yui.Text("No matching descriptions.")))
 		return
 	}
 	d.selected.Set(index)
 	spec := d.filtered[index]
 	d.selectedID.Set(spec.ID)
-	d.studio.replace(d.details, yui.ScrollContent(yui.MarkdownViewer(spec.Markdown()), true, nil))
+	d.studio.replace(d.details, registryDetails(yui.MarkdownViewer(spec.Markdown())))
+}
+
+func registryDetails(content yui.Component) yui.Component {
+	padded := yui.Box(yui.BoxStyle{PaddingX: 12, PaddingY: 8, Align: yui.Stretch}, content)
+	return yui.ScrollContent(padded, false, nil)
 }
 
 func (d *registryDemo) reset() {
@@ -100,5 +105,5 @@ func (d *registryDemo) preview() yui.Component {
 	return yui.Column().Padding(22).Gap(12).Children(heading("Widget registry"),
 		d.studio.app.SearchBox(d.studio.ctx, "Search descriptors", d.query, refreshInterval, func(string) { d.refresh() }),
 		yui.TextFunc(func() string { return fmt.Sprintf("%d registered descriptors match", d.count.Get()) }, yui.Observe(d.count)),
-		frame(0, 440, yui.Split(browser, d.details, 215, 210, yui.NewValue(float32(.39)))))
+		frame(0, 440, yui.Split(browser, yui.Outline(d.details), 215, 210, yui.NewValue(float32(.39)))))
 }

@@ -1,4 +1,4 @@
-package showcase
+package main
 
 import (
 	"errors"

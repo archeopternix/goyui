@@ -20,4 +20,5 @@
 // documentation consumers. Native Go constructors work without registration.
 // Public extension IDs are namespaced. Register the optional widget groups
 // through the business and media packages when their descriptors are needed.
+// [MarkdownViewer] and [CodeBlock] display documentation and source in native UI.
 package yui

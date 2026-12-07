@@ -1,4 +1,4 @@
-package showcase
+package main
 
 import (
 	"context"
@@ -204,7 +204,7 @@ func (s *studio) rebuild() error {
 	if !s.narrow {
 		center = yui.Split(center, s.inspector, 375, 246, s.ratio)
 	}
-	body := yui.Split(navigation, center, 150, 620, s.leftRatio)
+	body := yui.Split(yui.Outline(navigation), center, 150, 620, s.leftRatio)
 	if s.events.visible {
 		s.replace(s.monitor, s.events.panel())
 	}
@@ -237,7 +237,7 @@ func (s *studio) mountPage() {
 	}
 	s.replace(s.inspector, scroll(yui.Column().Gap(16).Padding(18).Children(heading("Inspector"), pane)))
 	s.replace(s.source, s.sourcePane(d.source))
-	s.replace(s.docs, yui.ScrollContent(s.documentation(d), true, nil))
+	s.replace(s.docs, yui.ScrollContent(s.documentation(d), false, nil))
 }
 
 func (s *studio) navigation() yui.TreeNode {
@@ -344,14 +344,14 @@ func (s *studio) previewTabs(tabs []yui.Tab, selected yui.Value[int], onSelect f
 	for i, tab := range tabs {
 		headers[i] = yui.Tab{Label: tab.Label, Disabled: tab.Disabled}
 	}
-	content := yui.NewRegion(tabs[selected.Get()].Content)
+	content := yui.NewRegion(yui.Outline(tabs[selected.Get()].Content))
 	bar := yui.Tabs(headers, selected, func(index int) {
-		s.replace(content, tabs[index].Content)
+		s.replace(content, yui.Outline(tabs[index].Content))
 		if onSelect != nil {
 			onSelect(index)
 		}
 	})
-	return yui.Column().Children(frame(0, 48, bar), yui.Expanded(content))
+	return yui.Column().Gap(5).Children(frame(0, 48, bar), yui.Expanded(content))
 }
 
 func wrapping(children ...yui.Component) yui.Component {
@@ -360,4 +360,8 @@ func wrapping(children ...yui.Component) yui.Component {
 		items[i] = yui.FlexItem{Content: child}
 	}
 	return yui.Flex(8, true, yui.Start, items...)
+}
+
+func insetList(list yui.Component) yui.Component {
+	return yui.Box(yui.BoxStyle{PaddingY: 8, Align: yui.Stretch}, list)
 }

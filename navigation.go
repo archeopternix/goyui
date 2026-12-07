@@ -11,6 +11,7 @@ import (
 	"github.com/gogpu/ui/core/splitview"
 	"github.com/gogpu/ui/core/tabview"
 	"github.com/gogpu/ui/core/treeview"
+	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/gesture"
 	"github.com/gogpu/ui/primitives"
@@ -54,17 +55,34 @@ func (m mappedSignal[S, T]) SubscribeForever(fn func(T)) state.Unsubscribe {
 
 // Tree displays a live hierarchy and reports selections by ID.
 func Tree(label string, root state.ReadonlySignal[TreeNode], selected Value[string], onSelect func(string)) Component {
+	return treeView(label, root, selected, onSelect, ViewSelection[string]{})
+}
+
+// TreeWithSelection highlights a set of nodes and reports selection gestures.
+func TreeWithSelection(label string, root ReadonlyValue[TreeNode], cursor Value[string], selection ViewSelection[string]) Component {
+	return treeView(label, root, cursor, nil, selection)
+}
+
+func treeView(label string, root ReadonlyValue[TreeNode], selected Value[string], onSelect func(string), selection ViewSelection[string]) Component {
 	return nativeFactory(func(p painters) widget.Widget {
+		var painter treeview.Painter = material3.TreeViewPainter{Theme: p.material}
+		var input *selectionInput[string]
+		cursor := selected
+		if selection.Contains != nil && selection.Choose != nil {
+			input = &selectionInput[string]{Value: selected, options: selection}
+			cursor = input
+			painter = treeSelectionPainter{painter, selection.Contains, p.palette.Colors.Primary}
+		}
 		nodes := state.NewSignal(root.Get().native())
 		tree := treeview.New(treeview.RootSignal(nodes),
-			treeview.SelectedNodeSignal(selected), treeview.ItemHeight(32), treeview.A11yLabel(label),
-			treeview.SelectionModeOpt(treeview.SelectionSingle), treeview.PainterOpt(material3.TreeViewPainter{Theme: p.material}),
+			treeview.SelectedNodeSignal(cursor), treeview.ItemHeight(32), treeview.A11yLabel(label),
+			treeview.SelectionModeOpt(treeview.SelectionSingle), treeview.PainterOpt(painter),
 			treeview.OnSelect(func(n *treeview.TreeNode) {
 				if onSelect != nil {
 					onSelect(n.ID)
 				}
 			}))
-		return &liveTree{Widget: tree, root: root, nodes: nodes}
+		return &liveTree{Widget: tree, root: root, nodes: nodes, input: input}
 	})
 }
 
@@ -72,6 +90,14 @@ type liveTree struct {
 	*treeview.Widget
 	root  state.ReadonlySignal[TreeNode]
 	nodes state.Signal[*treeview.TreeNode]
+	input *selectionInput[string]
+}
+
+func (t *liveTree) Event(ctx widget.Context, e event.Event) bool {
+	if t.input == nil {
+		return t.Widget.Event(ctx, e)
+	}
+	return t.input.handle(ctx, e, t, t.Widget, func() { t.SetNeedsRedraw(true) })
 }
 
 func (t *liveTree) Mount(ctx widget.Context) {
@@ -187,13 +213,18 @@ func Toolbar(height int, actions ...ToolAction) Component {
 
 // Alert displays an informational native dialog on the UI thread.
 func (a *App) Alert(title, message string) {
+	a.AlertWithOptions(title, message, DialogOptions{})
+}
+
+// AlertWithOptions displays a message with configurable dismissal.
+func (a *App) AlertWithOptions(title, message string, dismissal DialogOptions) {
 	style := a.contentStyle
 	if style.material == nil {
 		_, style, _ = Fluent.resolve()
 	}
-	options := []dialog.Option{dialog.Title(title), dialog.MaxWidth(420),
+	options := append(dismissal.native(), dialog.Title(title), dialog.MaxWidth(420),
 		dialog.Actions(dialog.Action{Label: "Close", Default: true}),
-		dialog.PainterOpt(material3.DialogPainter{Theme: style.material})}
+		dialog.PainterOpt(material3.DialogPainter{Theme: style.material}))
 	if message != "" {
 		options = append(options, dialog.Content(primitives.Text(message)))
 	}
@@ -202,10 +233,27 @@ func (a *App) Alert(title, message string) {
 
 // List displays a virtualized list of text rows with a single selection.
 func List(rows state.ReadonlySignal[[]string], selected Value[int], rowHeight int, onSelect func(int)) Component {
+	return listView(rows, selected, rowHeight, onSelect, ViewSelection[int]{})
+}
+
+// ListWithSelection highlights a set of rows and reports selection gestures.
+func ListWithSelection(rows ReadonlyValue[[]string], cursor Value[int], rowHeight int, selection ViewSelection[int]) Component {
+	return listView(rows, cursor, rowHeight, nil, selection)
+}
+
+func listView(rows ReadonlyValue[[]string], selected Value[int], rowHeight int, onSelect func(int), selection ViewSelection[int]) Component {
 	return nativeFactory(func(p painters) widget.Widget {
+		var painter listview.Painter = material3.ListViewPainter{Theme: p.material}
+		var input *selectionInput[int]
+		cursor := selected
+		if selection.Contains != nil && selection.Choose != nil {
+			input = &selectionInput[int]{Value: selected, options: selection, empty: -1}
+			cursor = input
+			painter = listSelectionPainter{painter, selection.Contains, p.palette.Colors.Primary}
+		}
 		list := listview.New(listview.ItemCountReadonlySignal(mappedSignal[[]string, int]{rows, func(s []string) int { return len(s) }}),
-			listview.FixedItemHeight(float32(rowHeight)), listview.PainterOpt(material3.ListViewPainter{Theme: p.material}),
-			listview.SelectionModeOpt(listview.SelectionSingle), listview.SelectedIndexSignal(selected),
+			listview.FixedItemHeight(float32(rowHeight)), listview.PainterOpt(painter),
+			listview.SelectionModeOpt(listview.SelectionSingle), listview.SelectedIndexSignal(cursor),
 			listview.BuildItem(func(item listview.ItemContext) widget.Widget {
 				records := rows.Get()
 				if item.Index < 0 || item.Index >= len(records) {
@@ -213,13 +261,21 @@ func List(rows state.ReadonlySignal[[]string], selected Value[int], rowHeight in
 				}
 				return primitives.Box(primitives.Text(records[item.Index]).FontFamily("Consolas").FontSize(12)).PaddingLeft(6)
 			}), listview.OnSelectionChange(onSelect))
-		return &liveList{Widget: list, rows: rows}
+		return &liveList{Widget: list, rows: rows, input: input}
 	})
 }
 
 type liveList struct {
 	*listview.Widget
-	rows state.ReadonlySignal[[]string]
+	rows  state.ReadonlySignal[[]string]
+	input *selectionInput[int]
+}
+
+func (l *liveList) Event(ctx widget.Context, e event.Event) bool {
+	if l.input == nil {
+		return l.Widget.Event(ctx, e)
+	}
+	return l.input.handle(ctx, e, l, l.Widget, l.InvalidateData)
 }
 
 type unsubscribeBinding state.Unsubscribe

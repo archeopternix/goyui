@@ -87,6 +87,15 @@ func Box(style BoxStyle, children ...Component) Component {
 	}}
 }
 
+// Outline frames a component with a theme-aware border and a small inset.
+func Outline(content Component) Component {
+	return composition{[]Component{content}, func(p painters, children []widget.Widget) widget.Widget {
+		colors := p.palette.Colors
+		return primitives.VBox(children...).Padding(2).Rounded(4).CrossAlign(primitives.CrossAxisStretch).
+			BorderStyle(1, colors.Background.Lerp(colors.OnSurface, .32))
+	}}
+}
+
 // Expanded lets a child fill space left by its siblings.
 func Expanded(child Component) Component {
 	return composition{[]Component{child}, func(_ painters, children []widget.Widget) widget.Widget {

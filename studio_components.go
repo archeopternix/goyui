@@ -2,7 +2,6 @@ package yui
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/gogpu/ui/core/docking"
 	"github.com/gogpu/ui/core/stripe"
@@ -123,31 +122,4 @@ func Wizard(step Value[int], steps []WizardStep, onStep func(int), finish, cance
 	}
 	region = NewRegion(view())
 	return region
-}
-
-// MarkdownViewer displays headings, prose and fenced code as native text.
-// Link markup stays inert so opening an external resource remains host-owned.
-func MarkdownViewer(markdown string) Component {
-	var rows []Component
-	code := false
-	for line := range strings.SplitSeq(markdown, "\n") {
-		line = strings.TrimSuffix(line, "\r")
-		if strings.HasPrefix(line, "```") {
-			code = !code
-			continue
-		}
-		if code {
-			rows = append(rows, Text(strings.ReplaceAll(line, "\t", "    ")).Monospace())
-			continue
-		}
-		if line == "" {
-			continue
-		}
-		if heading := strings.TrimLeft(line, "#"); heading != line && strings.HasPrefix(heading, " ") {
-			rows = append(rows, Text(strings.TrimSpace(heading)).Bold())
-			continue
-		}
-		rows = append(rows, Text(line))
-	}
-	return Column().Gap(5).Children(rows...)
 }

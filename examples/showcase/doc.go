@@ -1,6 +1,5 @@
-// Package showcase owns the GoYUI Studio window, demos, and embedded assets.
-// The examples/showcase command calls [Run] on the main goroutine. Run scopes
-// demo work to the window and releases the owned fixtures on exit.
+// Command showcase runs the native GoYUI Studio. It scopes demo work to the
+// window and releases the owned fixtures on exit.
 //
 // The navigation tree, preview, source view, and metadata browser share the
 // active demo. Source assets and artwork are embedded with the package. Go
@@ -13,4 +12,4 @@
 // processes 50 synthetic items by default at 60 ms each and can inject a failure
 // at item 20. The file browser previews embedded fixtures and leaves external
 // file operations to explicit user actions.
-package showcase
+package main

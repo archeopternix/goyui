@@ -70,7 +70,116 @@ Existing callers should qualify optional constructors and domain types with `bus
 
 Use `DecodeImage`, `ImageHistogram`, `AdjustImage`, and `ReadWaveform` with explicit resource limits. `AudioPlayer` and `VideoPlayer` take a host-provided `MediaTransport` for decoding and output. GoYUI provides transport controls and video frame rendering.
 
-The [core](doc.go), [business](business/doc.go), [media](media/doc.go), and [showcase](showcase/doc.go) packages document the implemented contracts beside the code.
+The [core](doc.go), [business](business/doc.go), [media](media/doc.go), and [Studio example](examples/showcase/doc.go) document the implemented contracts beside the code.
+
+## Widget list
+
+Core widgets link to usage in Studio or File Job. Business and Media widgets link to the Go snippets shown in Studio’s Widget registry.
+
+### Business
+
+- [Address form](internal/widgetinventory/inventory.go#L30)
+- [Auto-complete](internal/widgetinventory/inventory.go#L24)
+- [Currency field](internal/widgetinventory/inventory.go#L17)
+- [Date field](internal/widgetinventory/inventory.go#L21)
+- [Date range field](internal/widgetinventory/inventory.go#L22)
+- [Decimal field](internal/widgetinventory/inventory.go#L16)
+- [Editable data table](internal/widgetinventory/inventory.go#L26)
+- [Email field](internal/widgetinventory/inventory.go#L20)
+- [Filter bar](internal/widgetinventory/inventory.go#L27)
+- [Form](internal/widgetinventory/inventory.go#L12)
+- [Form field](internal/widgetinventory/inventory.go#L13)
+- [Integer field](internal/widgetinventory/inventory.go#L15)
+- [Kanban board](internal/widgetinventory/inventory.go#L31)
+- [Lookup field](internal/widgetinventory/inventory.go#L25)
+- [Master detail](internal/widgetinventory/inventory.go#L28)
+- [Multi-select](internal/widgetinventory/inventory.go#L23)
+- [Pagination](internal/widgetinventory/inventory.go#L29)
+- [Password field](internal/widgetinventory/inventory.go#L19)
+- [Percentage field](internal/widgetinventory/inventory.go#L18)
+- [Validation summary](internal/widgetinventory/inventory.go#L14)
+
+### Components
+
+- [Code block](examples/showcase/catalog.go#L184)
+- [Directory picker](examples/showcase/demo_files.go#L29)
+- [File drop](examples/showcase/demo_files.go#L30)
+- [File picker](examples/showcase/demo_files.go#L28)
+- [Job actions](examples/filejob/main.go#L82)
+- [Job progress](examples/filejob/main.go#L83)
+- [Log viewer](examples/filejob/main.go#L86)
+- [Markdown viewer](examples/showcase/demo_registry.go#L65)
+- [Notification](examples/showcase/demo_feedback.go#L84)
+- [Search box](examples/showcase/demo_files.go#L132)
+- [Settings panel](examples/showcase/demo_settings.go#L75)
+- [Status bar](examples/filejob/main.go#L74)
+- [Toast](examples/showcase/demo_feedback.go#L50)
+- [Wizard](examples/showcase/demo_settings.go#L63)
+
+### Display
+
+- [Badge](examples/showcase/demo_feedback.go#L111)
+- [Chip](examples/showcase/demo_feedback.go#L113)
+- [Data table](examples/showcase/demo_data.go#L220)
+- [GPU view (TriangleView)](examples/showcase/demo_graphics.go#L59)
+- [Grid view](examples/showcase/demo_data.go#L243)
+- [Image](examples/showcase/catalog.go#L129)
+- [Line chart](examples/showcase/demo_charts.go#L77)
+- [List (ListView)](examples/showcase/demo_data.go#L242)
+- [Progress bar](examples/showcase/demo_charts.go#L79)
+- [Progress indicator (Indicator)](examples/showcase/demo_charts.go#L58)
+- [Text](examples/showcase/catalog.go#L133)
+
+### Inputs
+
+- [Button](examples/showcase/studio.go#L327)
+- [Checkbox](examples/showcase/demo_input.go#L80)
+- [Dropdown](examples/showcase/demo_input.go#L84)
+- [Radio](examples/showcase/demo_input.go#L82)
+- [Slider](examples/showcase/demo_input.go#L61)
+- [Text area](examples/showcase/demo_input.go#L78)
+- [Text field](examples/showcase/demo_input.go#L53)
+
+### Layout
+
+- [Box](examples/showcase/demo_layout.go#L114)
+- [Column (VBox)](examples/showcase/demo_layout.go#L101)
+- [Expanded](examples/showcase/demo_layout.go#L116)
+- [Flexbox (Flex)](examples/showcase/demo_layout.go#L123)
+- [Grid](examples/showcase/demo_layout.go#L122)
+- [Panel](examples/filejob/main.go#L80)
+- [Repaint boundary](examples/showcase/demo_graphics.go#L73)
+- [Row (HBox)](examples/showcase/demo_layout.go#L116)
+- [Scroll view (Scroll and ScrollContent)](examples/showcase/demo_layout.go#L136)
+- [Separator](examples/filejob/main.go#L85)
+- [Stack](examples/showcase/demo_layout.go#L130)
+
+### Media
+
+- [Audio player](internal/widgetinventory/inventory.go#L45)
+- [Audio waveform](internal/widgetinventory/inventory.go#L46)
+- [Color adjustment](internal/widgetinventory/inventory.go#L48)
+- [Crop editor](internal/widgetinventory/inventory.go#L47)
+- [Histogram](internal/widgetinventory/inventory.go#L42)
+- [Image comparison](internal/widgetinventory/inventory.go#L41)
+- [Image gallery](internal/widgetinventory/inventory.go#L40)
+- [Image viewer](internal/widgetinventory/inventory.go#L38)
+- [Thumbnail](internal/widgetinventory/inventory.go#L39)
+- [Timeline](internal/widgetinventory/inventory.go#L43)
+- [Video player](internal/widgetinventory/inventory.go#L44)
+
+### Navigation
+
+- [Collapsible](examples/showcase/demo_navigation.go#L63)
+- [Dialog](examples/showcase/demo_feedback.go#L93)
+- [Docking (Dock)](examples/showcase/demo_navigation.go#L28)
+- [Menu (MenuBar)](examples/showcase/demo_navigation.go#L42)
+- [Popover](examples/showcase/demo_feedback.go#L109)
+- [Split (SplitView)](examples/showcase/demo_navigation.go#L73)
+- [Stripe](examples/showcase/demo_navigation.go#L46)
+- [Tabs (TabView)](examples/showcase/demo_navigation.go#L48)
+- [Toolbar](examples/showcase/demo_navigation.go#L72)
+- [Tree (TreeView)](examples/showcase/demo_data.go#L244)
 
 ## Native verification
 

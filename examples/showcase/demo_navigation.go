@@ -1,4 +1,4 @@
-package showcase
+package main
 
 import yui "github.com/archeopternix/goyui"
 
@@ -59,16 +59,18 @@ func (d *navigationDemo) preview() yui.Component {
 			d.note("dock", "Docked left.")
 		}
 	}
+	details := yui.Box(yui.BoxStyle{PaddingY: 6, Align: yui.Stretch}, card(yui.Text("Collapsible details.")))
+	collapsible := yui.Collapsible("Details", d.expanded, details, func(open bool) {
+		if open {
+			d.note("expand", "Section expanded.")
+		} else {
+			d.note("collapse", "Section collapsed.")
+		}
+	})
+	detailsPane := yui.Box(yui.BoxStyle{PaddingX: 6, Align: yui.Stretch}, collapsible)
 	return yui.Column().Padding(22).Gap(12).Children(heading("Navigation"),
 		card(commands, yui.Toolbar(44, yui.ToolAction{Label: "Run command", Action: func() { d.note("toolbar", "Toolbar command") }}),
-			frame(0, 230, yui.Row().Children(side, yui.Expanded(yui.Split(tabs,
-				yui.Collapsible("Details", d.expanded, card(yui.Text("Collapsible details.")), func(open bool) {
-					if open {
-						d.note("expand", "Section expanded.")
-					} else {
-						d.note("collapse", "Section collapsed.")
-					}
-				}), 180, 160, d.ratio))))),
+			frame(0, 230, yui.Row().Children(side, yui.Expanded(yui.Split(tabs, detailsPane, 180, 160, d.ratio))))),
 		card(label("Docking"), yui.Row().Gap(8).Children(action("Dock left", func() { dock(false) }), action("Dock right", func() { dock(true) }),
 			action("Undock", func() {
 				d.docked = false

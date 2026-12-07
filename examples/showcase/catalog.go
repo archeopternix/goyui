@@ -1,4 +1,4 @@
-package showcase
+package main
 
 import (
 	"bytes"
@@ -168,42 +168,12 @@ func (s *studio) documentation(d demo) yui.Component {
 
 func (entry catalogEntry) reference() yui.Component {
 	spec := entry.native
-	details := []yui.Component{label(entry.id), yui.Text(entry.coverage).Size(12), yui.Text(spec.Summary).Size(13)}
+	spec.Name = entry.id
+	details := []yui.Component{yui.Text(entry.coverage).Size(12)}
 	if entry.note != "" {
 		details = append(details, yui.Text(entry.note).Size(13))
 	}
-	details = append(details, yui.Text(spec.Example).Monospace().Size(13))
-	if len(spec.Properties) > 0 {
-		details = append(details, label("Properties"))
-		for _, prop := range spec.Properties {
-			text := fmt.Sprintf("%s (%s). %s", prop.Name, prop.Type, prop.Description)
-			if prop.Required {
-				text += " Required."
-			}
-			if prop.Default != "" {
-				text += " Default " + prop.Default + "."
-			}
-			if prop.Binding != "" {
-				text += " Binding direction is " + prop.Binding + "."
-			}
-			details = append(details, yui.Text(text).Size(13))
-		}
-	}
-	if len(spec.Events) > 0 {
-		details = append(details, label("Events"))
-		for _, event := range spec.Events {
-			details = append(details, yui.Text(fmt.Sprintf("%s (%s). %s", event.Name, event.Signature, event.Description)).Size(13))
-		}
-	}
-	for _, section := range []struct{ title, body string }{
-		{"Children and layout", spec.Children}, {"Availability", spec.Availability}, {"Lifecycle", spec.Lifecycle},
-		{"Accessibility", spec.Accessibility}, {"Limitations", spec.Limitations},
-	} {
-		if section.body != "" {
-			details = append(details, label(section.title), yui.Text(section.body).Size(13))
-		}
-	}
-	return card(details...)
+	return card(append(details, yui.MarkdownViewer(spec.Markdown()))...)
 }
 
 func (s *studio) sourcePane(name string) yui.Component {
@@ -211,14 +181,7 @@ func (s *studio) sourcePane(name string) yui.Component {
 	if err != nil {
 		return yui.Text("Source unavailable: " + name)
 	}
-	var rows []yui.Component
-	for _, line := range strings.Split(strings.TrimSuffix(string(source), "\n"), "\n") {
-		if line == "" {
-			line = " "
-		}
-		rows = append(rows, yui.Text(strings.ReplaceAll(line, "\t", "    ")).Monospace().Size(12))
-	}
-	view := yui.ScrollContent(yui.Column().Gap(2).Align(yui.Start).Children(rows...), true, nil)
+	view := yui.ScrollContent(yui.CodeBlock(string(source)), true, nil)
 	return yui.Column().Gap(10).Padding(16).Children(yui.Row().Gap(14).Align(yui.Center).Children(label(name), action("Copy Go source", func() {
 		if err := s.app.CopyText(string(source)); err != nil {
 			s.message.Set(err.Error())

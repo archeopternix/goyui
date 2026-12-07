@@ -1,4 +1,4 @@
-package showcase
+package main
 
 import (
 	"path/filepath"
@@ -117,7 +117,7 @@ func (d *fileDemo) preview() yui.Component {
 			return files[index]
 		}, d.selectFile, nil)
 	fixtures := d.studio.previewTabs([]yui.Tab{
-		{Label: "List", Content: yui.List(d.items, d.selected, 30, d.selectFile)},
+		{Label: "List", Content: insetList(yui.List(d.items, d.selected, 30, d.selectFile))},
 		{Label: "Tree", Content: yui.Tree("Embedded samples", d.tree, d.treeSelected, func(id string) {
 			for i, name := range d.items.Get() {
 				if name == id {

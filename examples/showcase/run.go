@@ -1,13 +1,11 @@
-package showcase
+package main
 
 import (
 	"context"
 	"fmt"
 )
 
-// Run opens Studio and blocks on the calling thread until its native window
-// closes. Call it from main. The context scopes the demos' background work.
-func Run(ctx context.Context) error {
+func run(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	s, err := newStudio(ctx)
 	if err != nil {

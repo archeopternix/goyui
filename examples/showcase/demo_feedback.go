@@ -1,4 +1,4 @@
-package showcase
+package main
 
 import (
 	"fmt"
@@ -80,20 +80,21 @@ func (d *feedbackDemo) preview() yui.Component {
 	s := d.studio
 	d.notification, d.toast = yui.NewRegion(nil), yui.NewRegion(nil)
 	d.presentToast()
-	notify := func(severity string) {
-		d.studio.replace(d.notification, yui.Notification(severity+" notification", "Acknowledge this sample notification.",
+	notify := func(severity string, level yui.NotificationSeverity) {
+		d.studio.replace(d.notification, yui.NotificationWithSeverity(level, severity+" notification", "Acknowledge this sample notification.",
 			func() { d.record("action", severity+" acknowledged"); s.replace(d.notification, nil) },
 			func() { d.record("dismiss", severity+" dismissed"); s.replace(d.notification, nil) }))
 		d.record("show", severity)
 	}
+	dismissal := yui.DialogOptions{KeepOpenOnBackdrop: true}
 	return yui.Column().Padding(22).Gap(12).Children(heading("Dialogs and feedback"),
 		card(label("Dialogs"), yui.Row().Gap(8).Children(
 			action("Alert", func() {
-				s.app.Alert("Sample alert", "This is an informational message.")
+				s.app.AlertWithOptions("Sample alert", "This is an informational message.", dismissal)
 				d.record("alert", "Alert opened")
 			}),
 			action("Confirm", func() {
-				s.app.ShowError("Confirm", s.app.Confirm("Apply sample changes?", "The demo records your choice.", func(yes bool) {
+				s.app.ShowError("Confirm", s.app.ConfirmWithOptions("Apply sample changes?", "The demo records your choice.", dismissal, func(yes bool) {
 					if yes {
 						d.record("confirm", "Confirmed")
 					} else {
@@ -102,7 +103,7 @@ func (d *feedbackDemo) preview() yui.Component {
 				}))
 			}),
 			action("Custom dialog", func() {
-				s.app.ShowError("Open dialog", s.app.ShowDialog("Custom dialog", card(yui.Text("GoYUI components inside a dialog.")), nil,
+				s.app.ShowError("Open dialog", s.app.ShowDialogWithOptions("Custom dialog", card(yui.Text("GoYUI components inside a dialog.")), dismissal, nil,
 					yui.DialogAction{Label: "Close", Default: true, Action: func() { d.record("close", "Custom dialog closed") }}))
 			})),
 			yui.Popover("Show popover", card(yui.Text("Anchored to this button.")),
@@ -110,7 +111,7 @@ func (d *feedbackDemo) preview() yui.Component {
 		card(label("Badges and chips"), yui.Row().Gap(8).Children(yui.Badge(d.count, true),
 			action("Increment", func() { d.count.Set(d.count.Get() + 1); d.record("increment", fmt.Sprint(d.count.Get())) }),
 			yui.Chip("Filter", d.selected, func(on bool) { d.record("chip", fmt.Sprint(on)) }))),
-		card(label("Notifications"), yui.Row().Gap(8).Children(action("Information", func() { notify("Information") }),
-			action("Warning", func() { notify("Warning") }), action("Error", func() { notify("Error") }), action("Show toast", d.showToast)),
+		card(label("Notifications"), yui.Row().Gap(8).Children(action("Info", func() { notify("Info", yui.NotificationInfo) }),
+			action("Warning", func() { notify("Warning", yui.NotificationWarning) }), action("Error", func() { notify("Error", yui.NotificationError) }), action("Show toast", d.showToast)),
 			d.notification, d.toast), yui.BoundLabel(d.message))
 }

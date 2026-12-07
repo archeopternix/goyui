@@ -31,4 +31,4 @@ Studio is a native reference application for exploring the GoYUI widget catalog.
 
 Demos use synthetic job data and embedded fixtures. External paths require an explicit user choice. Studio preserves standard window decorations. A custom title bar belongs in an isolated secondary demo window if supported.
 
-See the [Studio package documentation](../showcase/doc.go) and [build and verification notes](../examples/showcase/README.md).
+See the [Studio command documentation](../examples/showcase/doc.go) and [build and verification notes](../examples/showcase/README.md).
