@@ -115,8 +115,8 @@ func (c selectionFocus) ReleasePointer(target widget.Widget) {
 
 type listSelectionPainter struct {
 	listview.Painter
-	contains func(int) bool
-	ink      widget.Color
+	contains   func(int) bool
+	appearance AppearanceContext
 }
 
 func (p listSelectionPainter) PaintItemBackground(canvas widget.Canvas, item listview.ItemPaintState) {
@@ -125,7 +125,7 @@ func (p listSelectionPainter) PaintItemBackground(canvas widget.Canvas, item lis
 	if item.Selected {
 		p.Painter.PaintSelection(canvas, item)
 	} else {
-		drawSelectionCursor(canvas, item.Bounds, item.Focused, p.ink)
+		drawSelectionCursor(canvas, item.Bounds, item.Focused, p.appearance.Snapshot().FocusRing)
 	}
 }
 
@@ -133,8 +133,8 @@ func (listSelectionPainter) PaintSelection(widget.Canvas, listview.ItemPaintStat
 
 type gridSelectionPainter struct {
 	gridview.Painter
-	contains func(int) bool
-	ink      widget.Color
+	contains   func(int) bool
+	appearance AppearanceContext
 }
 
 func (p gridSelectionPainter) PaintCellBackground(canvas widget.Canvas, item gridview.CellPaintState) {
@@ -143,7 +143,7 @@ func (p gridSelectionPainter) PaintCellBackground(canvas widget.Canvas, item gri
 	if item.Selected {
 		p.Painter.PaintSelection(canvas, item)
 	} else {
-		drawSelectionCursor(canvas, item.Bounds, item.Focused, p.ink)
+		drawSelectionCursor(canvas, item.Bounds, item.Focused, p.appearance.Snapshot().FocusRing)
 	}
 }
 
@@ -151,8 +151,8 @@ func (gridSelectionPainter) PaintSelection(widget.Canvas, gridview.CellPaintStat
 
 type treeSelectionPainter struct {
 	treeview.Painter
-	contains func(string) bool
-	ink      widget.Color
+	contains   func(string) bool
+	appearance AppearanceContext
 }
 
 func (p treeSelectionPainter) PaintRowBackground(canvas widget.Canvas, item treeview.RowPaintState) {
@@ -161,7 +161,7 @@ func (p treeSelectionPainter) PaintRowBackground(canvas widget.Canvas, item tree
 	if item.Selected {
 		p.Painter.PaintSelection(canvas, item)
 	} else {
-		drawSelectionCursor(canvas, item.Bounds, item.Focused, p.ink)
+		drawSelectionCursor(canvas, item.Bounds, item.Focused, p.appearance.Snapshot().FocusRing)
 	}
 }
 

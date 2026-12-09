@@ -32,20 +32,24 @@ func NotificationWithSeverity(severity NotificationSeverity, title, message stri
 		actions = append(actions, Button("Dismiss").Small().Secondary().OnClick(dismiss))
 	}
 	content := []Component{Text(title).Bold(), Text(message), Row().Gap(8).Children(actions...)}
-	var accent widget.Color
-	switch severity {
-	case NotificationInfo:
-		accent = widget.Hex(0x3988E8)
-	case NotificationWarning:
-		accent = widget.Hex(0xD5A400)
-	case NotificationError:
-		accent = widget.Hex(0xE15353)
-	default:
+	if severity < NotificationInfo || severity > NotificationError {
 		return Panel().Gap(8).Children(content...)
 	}
-	return composition{content, func(_ painters, children []widget.Widget) widget.Widget {
-		return primitives.VBox(children...).Gap(8).Padding(12).Rounded(6).
-			Background(accent.WithAlpha(.16)).BorderStyle(1, accent)
+	return composition{content, func(p painters, children []widget.Widget) widget.Widget {
+		return newThemedBox(primitives.VBox(children...).Gap(8), p, func(box *primitives.BoxWidget, style AppearanceSnapshot) {
+			accent := style.Accent
+			switch severity {
+			case NotificationWarning:
+				accent = style.Warning
+			case NotificationError:
+				accent = style.Error
+			}
+			if accent.A == 0 || style.HighContrast {
+				accent = style.Outline
+			}
+			box.Padding(style.PanelPadding).Rounded(style.PanelRadius).Background(style.Surface.Lerp(accent, .12)).
+				BorderStyle(1, accent)
+		})
 	}}
 }
 

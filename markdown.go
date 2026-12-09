@@ -152,16 +152,16 @@ func markdownIndent(content Component, width int) Component {
 
 func markdownText(text string, size int, bold bool) Component {
 	return nativeFactory(func(p painters) widget.Widget {
-		return &markdownParagraph{TextWidget: primitives.Text(text), size: float32(size), bold: bold, color: p.palette.Colors.OnSurface}
+		return &markdownParagraph{TextWidget: primitives.Text(text), size: float32(size), bold: bold, appearance: AppearanceContext{p}}
 	})
 }
 
 type markdownParagraph struct {
 	*primitives.TextWidget
-	size  float32
-	bold  bool
-	color widget.Color
-	lines []string
+	size       float32
+	bold       bool
+	appearance AppearanceContext
+	lines      []string
 }
 
 func (p *markdownParagraph) Layout(_ widget.Context, limits geometry.Constraints) geometry.Size {
@@ -229,11 +229,12 @@ func (p *markdownParagraph) Draw(_ widget.Context, canvas widget.Canvas) {
 		return
 	}
 	lineHeight := p.size * 1.4
+	color := p.appearance.Snapshot().Text
 	canvas.PushClip(bounds)
 	defer canvas.PopClip()
 	for i, line := range p.lines {
 		y := bounds.Min.Y + float32(i)*lineHeight
-		canvas.DrawText(line, geometry.NewRect(bounds.Min.X, y, bounds.Width(), lineHeight), p.size, p.color, p.bold, widget.TextAlignLeft)
+		canvas.DrawText(line, geometry.NewRect(bounds.Min.X, y, bounds.Width(), lineHeight), p.size, color, p.bold, widget.TextAlignLeft)
 	}
 }
 
@@ -261,9 +262,10 @@ func (c codeBlock) Build() (Node, error) {
 		rows = append(rows, Native(func() widget.Widget { return primitives.Text(line).FontSize(13).FontFamily(codeFont) }))
 	}
 	lines := Column().Gap(2).Align(Start).Children(rows...)
-	viewport := composition{[]Component{lines}, func(_ painters, children []widget.Widget) widget.Widget {
+	viewport := composition{[]Component{lines}, func(p painters, children []widget.Widget) widget.Widget {
 		content := children[0]
-		return &markdownCodeScroll{Widget: scrollview.New(content, scrollview.DirectionOpt(scrollview.Horizontal)), content: content}
+		return &markdownCodeScroll{Widget: scrollview.New(content, scrollview.DirectionOpt(scrollview.Horizontal),
+			scrollview.PainterOpt(controlPainter{p})), content: content}
 	}}
 	return Box(BoxStyle{PaddingX: 10, PaddingY: 8, Radius: 5, Align: Start, Surface: AccentTint, Border: true}, viewport).Build()
 }

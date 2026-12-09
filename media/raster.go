@@ -1,12 +1,12 @@
 package media
 
 import (
-	yui "github.com/archeopternix/goyui"
-	"github.com/archeopternix/goyui/internal/widgetutil"
-
 	"image"
+	"image/color"
 	"sync/atomic"
 
+	yui "github.com/archeopternix/goyui"
+	"github.com/archeopternix/goyui/internal/widgetutil"
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/gesture"
 	"github.com/gogpu/ui/primitives"
@@ -22,6 +22,24 @@ func watchRaster[T any](value yui.ReadonlyValue[T]) rasterBinding {
 
 func mediaRaster(alt string, height int, bindings []rasterBinding, render func(int, int) *image.RGBA) yui.Component {
 	return mediaRasterDrag(alt, height, bindings, render, nil)
+}
+
+type plotColors struct{ surface, accent color.NRGBA }
+
+func mediaPlot(alt string, height int, bindings []rasterBinding, render func(int, int, plotColors) *image.RGBA) yui.Component {
+	return yui.NativeWithAppearance(func(appearance yui.AppearanceContext) widget.Widget {
+		view := &mediaRasterWidget{ImageWidget: primitives.Image(nil).Alt(alt), height: height, bindings: bindings}
+		view.colors = func() plotColors {
+			style := appearance.Snapshot()
+			return plotColors{rasterColor(style.Surface), rasterColor(style.Accent)}
+		}
+		view.render = func(w, h int) *image.RGBA { return render(w, h, view.drawnColors) }
+		return view
+	})
+}
+
+func rasterColor(c widget.Color) color.NRGBA {
+	return color.NRGBA{R: uint8(c.R*255 + .5), G: uint8(c.G*255 + .5), B: uint8(c.B*255 + .5), A: uint8(c.A*255 + .5)}
 }
 
 func mediaRasterDrag(alt string, height int, bindings []rasterBinding, render func(int, int) *image.RGBA,
@@ -43,14 +61,16 @@ func mediaRasterDrag(alt string, height int, bindings []rasterBinding, render fu
 
 type mediaRasterWidget struct {
 	*primitives.ImageWidget
-	height   int
-	bindings []rasterBinding
-	render   func(int, int) *image.RGBA
-	revision atomic.Uint64
-	drawn    uint64
-	size     image.Point
-	cache    *image.RGBA
-	drag     *gesture.DragRecognizer
+	height      int
+	bindings    []rasterBinding
+	render      func(int, int) *image.RGBA
+	colors      func() plotColors
+	drawnColors plotColors
+	revision    atomic.Uint64
+	drawn       uint64
+	size        image.Point
+	cache       *image.RGBA
+	drag        *gesture.DragRecognizer
 }
 
 func (w *mediaRasterWidget) GestureHitTest(geometry.Point) []gesture.Recognizer {
@@ -90,7 +110,12 @@ func (w *mediaRasterWidget) Draw(_ widget.Context, canvas widget.Canvas) {
 	}
 	size := rasterSize(bounds)
 	revision := w.revision.Load()
-	if size != w.size || revision != w.drawn {
+	var colors plotColors
+	if w.colors != nil {
+		colors = w.colors()
+	}
+	if size != w.size || revision != w.drawn || colors != w.drawnColors {
+		w.drawnColors = colors
 		w.cache = w.render(size.X, size.Y)
 		w.size, w.drawn = size, revision
 	}

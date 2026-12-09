@@ -6,7 +6,6 @@ import (
 	"github.com/gogpu/ui/core/linechart"
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/state"
-	"github.com/gogpu/ui/theme/material3"
 	"github.com/gogpu/ui/widget"
 )
 
@@ -21,15 +20,14 @@ func LineChart(label string, points state.ReadonlySignal[[]float64], limit int) 
 			for i, value := range values {
 				samples[i] = linechart.DataPoint{Value: value}
 			}
-			return []linechart.Series{{Label: label, Color: p.palette.Colors.Primary, Points: samples}}
+			return []linechart.Series{{Label: label, Color: p.current().tokens.Accent, Points: samples}}
 		}}
 		return linechart.New(linechart.MaxPoints(limit), linechart.YRange(0, 100), linechart.ShowGrid(true), linechart.ShowLabels(true),
-			linechart.BackgroundColor(p.palette.Colors.Surface), linechart.GridColor(p.palette.Colors.Outline),
-			linechart.SeriesReadonlySignal(series), linechart.PainterOpt(insetChartPainter{material3.LineChartPainter{Theme: p.material}}))
+			linechart.SeriesReadonlySignal(series), linechart.PainterOpt(insetChartPainter{themedLineChart{p}}))
 	})
 }
 
-type insetChartPainter struct{ material3.LineChartPainter }
+type insetChartPainter struct{ themedLineChart }
 
 func (p insetChartPainter) PaintChart(canvas widget.Canvas, chart linechart.PaintState) {
 	const labelInset = 10
@@ -52,5 +50,5 @@ func (p insetChartPainter) PaintChart(canvas widget.Canvas, chart linechart.Pain
 			chart.SeriesLines[i] = points
 		}
 	}
-	p.LineChartPainter.PaintChart(canvas, chart)
+	p.themedLineChart.PaintChart(canvas, chart)
 }

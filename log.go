@@ -52,6 +52,9 @@ func LogViewerWithState(app *App, file *os.File, state *LogViewState) Component 
 		initial := int64(logPreview)
 		viewState.request.CompareAndSwap(nil, &initial)
 		v := &logViewer{app: app, file: file, body: Slot(nil), label: NewValue(""), request: &viewState.request}
+		if registerCodeFont() == nil {
+			v.font = p.current().tokens.Monospace
+		}
 		action := func(label string, click func()) widget.Widget {
 			return buttonSpec{text: label, onClick: click}.nativeWidget(p, nil)
 		}
@@ -59,7 +62,7 @@ func LogViewerWithState(app *App, file *os.File, state *LogViewState) Component 
 		if *v.request.Load() != logPreview {
 			openLabel.Set("Close log")
 		}
-		open := button.New(button.TextSignal(openLabel), button.PainterOpt(p.button), button.OnClick(func() {
+		open := button.New(button.TextSignal(openLabel), button.PainterOpt(controlPainter{p}), button.OnClick(func() {
 			if *v.request.Load() == logPreview {
 				v.selectPage(logTail)
 				openLabel.Set("Close log")
@@ -95,6 +98,7 @@ type logViewer struct {
 	*Pane
 	app        *App
 	file       *os.File
+	font       string
 	body       *Pane
 	controls   *Pane
 	label      Value[string]
@@ -209,7 +213,7 @@ func (v *logViewer) show(request int64, page logPage, message string) {
 	text := strings.TrimSuffix(page.text, "\n")
 	var rows []widget.Widget
 	for line := range strings.SplitSeq(text, "\n") {
-		rows = append(rows, primitives.Text(strings.TrimSuffix(line, "\r")).MaxLines(2).Ellipsis())
+		rows = append(rows, primitives.Text(strings.TrimSuffix(line, "\r")).FontFamily(v.font).MaxLines(2).Ellipsis())
 	}
 	v.body.Replace(primitives.VBox(rows...).Gap(2).CrossAlign(primitives.CrossAxisStretch))
 }

@@ -34,3 +34,18 @@ Verified on 2026-12-04 with Go 1.27.3, Windows amd64 and the Vulkan backend on a
 The unpatched Windows `WM_CLOSE` handler sets `shouldClose` before queuing the close event. The native loop exits when it sees that flag, even when the close callback returns false. The patch clears the flag on veto and keeps accepted closes on GoGPU's existing destruction path. Windows Studio builds that need the close guard use the patched build command until the fix is available in a compatible GoGPU release. [Windows message handler](https://github.com/gogpu/gogpu/blob/v0.54.1/internal/platform/platform_windows.go) · [Native run loop](https://github.com/gogpu/gogpu/blob/v0.54.1/app_run_native.go)
 
 macOS, Linux, alternative Windows renderers, and the full Studio theme matrix remain unverified.
+
+## Window appearance coverage
+
+GoYUI resolves appearance per window. Mounted components and appearance-aware extensions read the same snapshot. GoGPU/UI owns interaction and accessibility events and paints most controls. Windows supplies native window chrome and compatible file dialogs.
+
+| Area | Source and current limits |
+|---|---|
+| Core controls | Fluent, Material, Cupertino, and DevTools painters for buttons, fields, choice controls, badges, chips, tabs, dialogs, and scrollbars. Windows 11 uses adapted Fluent controls. Button, field, text-area, dropdown trigger, and panel metrics respond to Windows 11 density. Dropdown popup rows, scrollbar hit targets, and some tab sizing use GoGPU/UI geometry. |
+| Windows preferences | Reads application color mode, DWM accent, high contrast, and client-area animation preferences. Watches the corresponding registry areas and refreshes on focus. DPI comes from the backend. System text scaling and verification of notification coverage while focused remain open. |
+| Typography | Regular GoYUI text selects installed Segoe UI Variable, then Segoe UI, where the canvas can draw styled text. GoGPU/UI supplies fallback and currently owns the font metrics for editing and most control labels. Code and log text use the registered Go Mono font. |
+| Progress and severity | Windows 11 uses a thin determinate track and a static activity arc under reduced motion. Semantic colors drive progress, notification severity, and application surfaces. |
+| Navigation and data | Windows 11 uses neutral split, stripe, and grid styling. Its menus use GoGPU/UI's DevTools geometry with Windows colors. Line charts, trees, lists, tables, collapsibles, popovers, and docking use DevTools painters in that profile and a shared Material-geometry fallback with profile colors elsewhere. Data row sizes and virtualization use their existing backend and caller settings. |
+| Business, media and extensions | Business components inherit their shared controls. Media plots use the active surface and accent, with source imagery and editing geometry supplied by the media. Native extensions opt in through `NativeWithAppearance`. |
+
+The native catalog includes appearance descriptions for 83 built-in, business, and media IDs. Use `go run ./examples/extensions -catalog` to export the registry and `go run ./examples/extensions -describe panel` for one rendered entry. Studio uses the same descriptions.

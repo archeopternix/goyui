@@ -17,7 +17,6 @@ import (
 	"github.com/gogpu/ui/gesture"
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/state"
-	"github.com/gogpu/ui/theme/material3"
 	"github.com/gogpu/ui/widget"
 )
 
@@ -66,13 +65,13 @@ func TreeWithSelection(label string, root ReadonlyValue[TreeNode], cursor Value[
 
 func treeView(label string, root ReadonlyValue[TreeNode], selected Value[string], onSelect func(string), selection ViewSelection[string]) Component {
 	return nativeFactory(func(p painters) widget.Widget {
-		var painter treeview.Painter = material3.TreeViewPainter{Theme: p.material}
+		var painter treeview.Painter = themedTree{p}
 		var input *selectionInput[string]
 		cursor := selected
 		if selection.Contains != nil && selection.Choose != nil {
 			input = &selectionInput[string]{Value: selected, options: selection}
 			cursor = input
-			painter = treeSelectionPainter{painter, selection.Contains, p.palette.Colors.Primary}
+			painter = treeSelectionPainter{painter, selection.Contains, AppearanceContext{p}}
 		}
 		nodes := state.NewSignal(root.Get().native())
 		tree := treeview.New(treeview.RootSignal(nodes),
@@ -116,7 +115,7 @@ func Split(left, right Component, minLeft, minRight int, ratio Value[float32]) C
 	return composition{[]Component{left, right}, func(p painters, children []widget.Widget) widget.Widget {
 		return &horizontalSplit{splitview.New(splitview.First(children[0]), splitview.Second(children[1]),
 			splitview.MinFirst(float32(minLeft)), splitview.MinSecond(float32(minRight)), splitview.RatioSignal(ratio),
-			splitview.PainterOpt(material3.SplitViewPainter{Theme: p.material}))}
+			splitview.PainterOpt(themedSplit{p}))}
 	}}
 }
 
@@ -159,7 +158,7 @@ func Tabs(tabs []Tab, selected Value[int], onSelect func(int)) Component {
 			}
 		}
 		return tabview.New(native, tabview.SelectedSignalOpt(selected), tabview.OnSelect(onSelect),
-			tabview.PainterOpt(material3.TabViewPainter{Theme: p.material}))
+			tabview.PainterOpt(controlPainter{p}))
 	}}
 }
 
@@ -189,7 +188,7 @@ func MenuBar(menus ...MenuItem) Component {
 		native = append(native, menu.BarMenu(group.Label, group.nativeItems()...))
 	}
 	return nativeFactory(func(p painters) widget.Widget {
-		return menu.NewBar(slices.Clone(native), menu.PainterOpt(material3.MenuPainter{Theme: p.material}))
+		return menu.NewBar(slices.Clone(native), menu.PainterOpt(themedMenu{p}))
 	})
 }
 
@@ -206,7 +205,7 @@ func Toolbar(height int, actions ...ToolAction) Component {
 		items := make([]widget.Widget, 0, len(actions))
 		for _, action := range actions {
 			items = append(items, button.New(button.TextOpt(action.Label), button.VariantOpt(button.TextOnly),
-				button.SizeOpt(button.Small), button.PainterOpt(p.button), button.OnClick(action.Action)))
+				button.SizeOpt(button.Small), button.PainterOpt(controlPainter{p}), button.OnClick(action.Action)))
 		}
 		return primitives.HBox(items...).Gap(2).Height(float32(height)).CrossAlign(primitives.CrossAxisCenter)
 	})
@@ -216,7 +215,7 @@ func Toolbar(height int, actions ...ToolAction) Component {
 func Collapsible(title string, expanded Value[bool], content Component, onToggle func(bool)) Component {
 	return composition{[]Component{content}, func(p painters, children []widget.Widget) widget.Widget {
 		return collapsible.New(collapsible.Title(title), collapsible.ExpandedSignal(expanded), collapsible.Content(children[0]),
-			collapsible.OnToggle(onToggle), collapsible.PainterOpt(material3.CollapsiblePainter{Theme: p.material}))
+			collapsible.OnToggle(onToggle), collapsible.PainterOpt(themedCollapsible{p}))
 	}}
 }
 
@@ -225,13 +224,13 @@ func Popover(label string, content Component, onShow, onHide func()) Component {
 	return composition{[]Component{content}, func(p painters, children []widget.Widget) widget.Widget {
 		view := &anchoredPopover{}
 		view.Widget = button.New(button.TextOpt(label), button.VariantOpt(button.Outlined), button.SizeOpt(button.Small),
-			button.PainterOpt(p.button), button.OnClick(func() {
+			button.PainterOpt(controlPainter{p}), button.OnClick(func() {
 				if view.ctx != nil {
 					view.overlay.Toggle(view.ctx)
 				}
 			}))
 		view.overlay = popover.NewPopover(popover.TriggerWidget(view.Widget), popover.Content(children[0]), popover.ContentSize(270, 100),
-			popover.OnShow(onShow), popover.OnHide(onHide), popover.PainterOpt(material3.PopoverPainter{Theme: p.material}))
+			popover.OnShow(onShow), popover.OnHide(onHide), popover.PainterOpt(themedPopover{p}))
 		return view
 	}}
 }
@@ -268,13 +267,13 @@ func ListWithSelection(rows ReadonlyValue[[]string], cursor Value[int], rowHeigh
 
 func listView(rows ReadonlyValue[[]string], selected Value[int], rowHeight int, onSelect func(int), selection ViewSelection[int]) Component {
 	return nativeFactory(func(p painters) widget.Widget {
-		var painter listview.Painter = material3.ListViewPainter{Theme: p.material}
+		var painter listview.Painter = themedList{p}
 		var input *selectionInput[int]
 		cursor := selected
 		if selection.Contains != nil && selection.Choose != nil {
 			input = &selectionInput[int]{Value: selected, options: selection, empty: -1}
 			cursor = input
-			painter = listSelectionPainter{painter, selection.Contains, p.palette.Colors.Primary}
+			painter = listSelectionPainter{painter, selection.Contains, AppearanceContext{p}}
 		}
 		list := listview.New(listview.ItemCountReadonlySignal(mappedSignal[[]string, int]{rows, func(s []string) int { return len(s) }}),
 			listview.FixedItemHeight(float32(rowHeight)), listview.PainterOpt(painter),

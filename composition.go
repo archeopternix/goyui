@@ -34,6 +34,7 @@ type layoutSpec struct {
 	columns, padding, gap int
 	scroll                bool
 	panel                 bool
+	paddingSet            bool
 	align                 *Alignment
 }
 
@@ -47,7 +48,7 @@ func Column() *ColumnBuilder { return &LayoutBuilder{} }
 func Scroll() *ColumnBuilder { return &LayoutBuilder{spec: layoutSpec{scroll: true}} }
 
 // Panel creates a bordered column for related content.
-func Panel() *ColumnBuilder { return &LayoutBuilder{spec: layoutSpec{panel: true, padding: 12}} }
+func Panel() *ColumnBuilder { return &LayoutBuilder{spec: layoutSpec{panel: true}} }
 
 // Grid creates a row-major layout with the specified number of equal-width columns.
 func Grid(columns int) *GridBuilder {
@@ -69,6 +70,7 @@ func (b *LayoutBuilder) Children(children ...Component) *LayoutBuilder {
 // Padding sets the space around the children in logical pixels.
 func (b *LayoutBuilder) Padding(pixels int) *LayoutBuilder {
 	b.spec.padding = pixels
+	b.spec.paddingSet = true
 	return b
 }
 
@@ -155,10 +157,15 @@ func (s layoutSpec) nativeWidget(p painters, children []widget.Widget) widget.Wi
 		column.CrossAlign(s.align.boxAlignment())
 	}
 	if s.scroll {
-		return scrollview.New(column)
+		return scrollview.New(column, scrollview.PainterOpt(controlPainter{p}))
 	}
 	if s.panel {
-		return column.Background(p.palette.Colors.Surface).BorderStyle(1, p.palette.Colors.Outline).Rounded(6)
+		return newThemedBox(column, p, func(box *primitives.BoxWidget, style AppearanceSnapshot) {
+			if !s.paddingSet {
+				box.Padding(style.PanelPadding)
+			}
+			box.Background(style.Surface).BorderStyle(1, style.Outline).Rounded(style.PanelRadius)
+		})
 	}
 	return column
 }

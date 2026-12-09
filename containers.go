@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/gogpu/ui/core/scrollview"
+	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/layout"
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/widget"
@@ -74,26 +75,52 @@ func Box(style BoxStyle, children ...Component) Component {
 		if style.Height > 0 {
 			b.Height(float32(style.Height))
 		}
-		switch style.Surface {
-		case Raised:
-			b.Background(p.palette.Colors.Surface)
-		case AccentTint:
-			b.Background(p.palette.Colors.Primary.WithAlpha(0.12))
+		if style.Surface == Transparent && !style.Border {
+			return b
 		}
-		if style.Border {
-			b.BorderStyle(1, p.palette.Colors.Divider)
-		}
-		return b
+		return newThemedBox(b, p, func(box *primitives.BoxWidget, tokens AppearanceSnapshot) {
+			switch style.Surface {
+			case Raised:
+				box.Background(tokens.Surface)
+			case AccentTint:
+				box.Background(tokens.Accent.WithAlpha(.12))
+			}
+			if style.Border {
+				box.BorderStyle(1, tokens.Divider)
+			}
+		})
 	}}
 }
 
 // Outline frames a component with a theme-aware border and a small inset.
 func Outline(content Component) Component {
 	return composition{[]Component{content}, func(p painters, children []widget.Widget) widget.Widget {
-		colors := p.palette.Colors
-		return primitives.VBox(children...).Padding(2).Rounded(4).CrossAlign(primitives.CrossAxisStretch).
-			BorderStyle(1, colors.Background.Lerp(colors.OnSurface, .32))
+		box := primitives.VBox(children...).Padding(2).Rounded(4).CrossAlign(primitives.CrossAxisStretch)
+		return newThemedBox(box, p, func(box *primitives.BoxWidget, style AppearanceSnapshot) {
+			border := style.Background.Lerp(style.Text, .32)
+			if style.Profile == Windows11 {
+				border = style.Outline
+			}
+			box.Rounded(style.ControlRadius).BorderStyle(1, border)
+		})
 	}}
+}
+
+type themedBox struct {
+	*primitives.BoxWidget
+	appearance AppearanceContext
+	configure  func(*primitives.BoxWidget, AppearanceSnapshot)
+}
+
+func newThemedBox(box *primitives.BoxWidget, style painters, configure func(*primitives.BoxWidget, AppearanceSnapshot)) *themedBox {
+	appearance := AppearanceContext{style}
+	configure(box, appearance.Snapshot())
+	return &themedBox{BoxWidget: box, appearance: appearance, configure: configure}
+}
+
+func (b *themedBox) Layout(ctx widget.Context, limits geometry.Constraints) geometry.Size {
+	b.configure(b.BoxWidget, b.appearance.Snapshot())
+	return b.BoxWidget.Layout(ctx, limits)
 }
 
 // Expanded lets a child fill space left by its siblings.
@@ -155,12 +182,13 @@ func Stack(align Alignment, children ...Component) Component {
 
 // ScrollContent provides a scrollable viewport for an existing component.
 func ScrollContent(child Component, horizontal bool, onScroll func(x, y float32)) Component {
-	return composition{[]Component{child}, func(_ painters, children []widget.Widget) widget.Widget {
+	return composition{[]Component{child}, func(p painters, children []widget.Widget) widget.Widget {
 		direction := scrollview.Vertical
 		if horizontal {
 			direction = scrollview.Both
 		}
-		return scrollview.New(children[0], scrollview.DirectionOpt(direction), scrollview.OnScroll(onScroll))
+		return scrollview.New(children[0], scrollview.DirectionOpt(direction), scrollview.OnScroll(onScroll),
+			scrollview.PainterOpt(controlPainter{p}))
 	}}
 }
 

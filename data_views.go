@@ -8,7 +8,6 @@ import (
 	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/state"
-	"github.com/gogpu/ui/theme/material3"
 	"github.com/gogpu/ui/widget"
 )
 
@@ -37,7 +36,7 @@ func dataTable(label string, columns []TableColumn, count ReadonlyValue[int], se
 		cols[i] = datatable.Column{Key: c.ID, Title: c.Title, Width: float32(c.Width), Sortable: c.Sortable}
 	}
 	return nativeFactory(func(p painters) widget.Widget {
-		var painter datatable.Painter = material3.DataTablePainter{Theme: p.material}
+		var painter datatable.Painter = themedTable{p}
 		var input *selectionInput[int]
 		cursor := selected
 		if selection.Contains != nil && selection.Choose != nil {
@@ -93,13 +92,13 @@ func GridViewWithSelection(label string, rows ReadonlyValue[[]string], cursor Va
 
 func gridView(label string, rows ReadonlyValue[[]string], selected Value[int], onSelect func(int), selection ViewSelection[int]) Component {
 	return nativeFactory(func(p painters) widget.Widget {
-		var painter gridview.Painter = material3.GridViewPainter{Theme: p.material}
+		var painter gridview.Painter = themedGrid{p}
 		var input *selectionInput[int]
 		cursor := selected
 		if selection.Contains != nil && selection.Choose != nil {
 			input = &selectionInput[int]{Value: selected, options: selection, empty: -1}
 			cursor = input
-			painter = gridSelectionPainter{painter, selection.Contains, p.palette.Colors.Primary}
+			painter = gridSelectionPainter{painter, selection.Contains, AppearanceContext{p}}
 		}
 		grid := gridview.New(gridview.ItemCountReadonlySignal(mappedSignal[[]string, int]{rows, func(s []string) int { return len(s) }}),
 			gridview.ColumnsAuto(true), gridview.ItemSize(150, 54), gridview.Gap(8), gridview.A11yLabel(label),
@@ -149,6 +148,6 @@ func GridCells(label string, count, width, height int, selected Value[int], cell
 					return primitives.Text(err.Error())
 				}
 				return child
-			}), gridview.PainterOpt(material3.GridViewPainter{Theme: p.material}))
+			}), gridview.PainterOpt(themedGrid{p}))
 	})
 }

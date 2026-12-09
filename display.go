@@ -1,6 +1,7 @@
 package yui
 
 import (
+	"fmt"
 	"image"
 	"slices"
 
@@ -10,7 +11,6 @@ import (
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/state"
-	"github.com/gogpu/ui/theme/material3"
 	"github.com/gogpu/ui/widget"
 	"golang.org/x/image/draw"
 )
@@ -55,7 +55,12 @@ func (t *TextBuilder) Monospace() *TextBuilder { t.monospace = true; return t }
 // Build snapshots the text presentation.
 func (t *TextBuilder) Build() (Node, error) {
 	snapshot := *t
-	return Native(func() widget.Widget {
+	if snapshot.monospace {
+		if err := registerCodeFont(); err != nil {
+			return Node{}, fmt.Errorf("load monospace font: %w", err)
+		}
+	}
+	return nativeFactory(func(p painters) widget.Widget {
 		text := primitives.TextFn(snapshot.text)
 		if snapshot.size > 0 {
 			text.FontSize(float32(snapshot.size))
@@ -63,16 +68,29 @@ func (t *TextBuilder) Build() (Node, error) {
 		if snapshot.bold {
 			text.Bold()
 		}
-		if snapshot.monospace {
-			text.FontFamily("Consolas")
-		}
-		return &observedText{TextWidget: text, bindings: snapshot.bindings}
+		return &observedText{TextWidget: text, bindings: snapshot.bindings, appearance: AppearanceContext{p},
+			monospace: snapshot.monospace, defaultSize: snapshot.size <= 0, bold: snapshot.bold}
 	}).Build()
 }
 
 type observedText struct {
 	*primitives.TextWidget
-	bindings []TextBinding
+	bindings                     []TextBinding
+	appearance                   AppearanceContext
+	monospace, defaultSize, bold bool
+}
+
+func (t *observedText) Layout(ctx widget.Context, limits geometry.Constraints) geometry.Size {
+	style := t.appearance.Snapshot()
+	if t.defaultSize {
+		t.FontSize(style.BodySize)
+	}
+	if t.monospace {
+		t.FontFamily(style.Monospace)
+	} else if !t.bold {
+		t.FontFamily(style.SansSerif)
+	}
+	return t.TextWidget.Layout(ctx, limits)
 }
 
 func (t *observedText) Mount(ctx widget.Context) {
@@ -89,7 +107,7 @@ func (t *observedText) Mount(ctx widget.Context) {
 func Badge(count state.ReadonlySignal[int], showZero bool) Component {
 	return nativeFactory(func(p painters) widget.Widget {
 		return badge.New(badge.CountReadonlySignal(count), badge.ShowZero(showZero), badge.Max(99),
-			badge.PainterOpt(material3.BadgePainter{Theme: p.material}))
+			badge.PainterOpt(controlPainter{p}))
 	})
 }
 
@@ -97,17 +115,37 @@ func Badge(count state.ReadonlySignal[int], showZero bool) Component {
 func Chip(label string, selected Value[bool], onChange func(bool)) Component {
 	return nativeFactory(func(p painters) widget.Widget {
 		return chip.New(chip.Label(label), chip.Selectable(true), chip.SelectedSignal(selected),
-			chip.OnSelectedChanged(onChange), chip.PainterOpt(material3.ChipPainter{Theme: p.material}))
+			chip.OnSelectedChanged(onChange), chip.PainterOpt(controlPainter{p}))
 	})
 }
 
 // Indicator displays circular progress or an indeterminate activity spinner.
 func Indicator(size int, value state.ReadonlySignal[float64], indeterminate bool) Component {
 	return nativeFactory(func(p painters) widget.Widget {
-		return progress.New(progress.Size(float32(size)), progress.ValueReadonlySignal(value), progress.Indeterminate(indeterminate),
-			progress.PainterOpt(material3.ProgressPainter{Theme: p.material}))
+		indicator := progress.New(progress.Size(float32(size)), progress.ValueReadonlySignal(value), progress.Indeterminate(indeterminate),
+			progress.PainterOpt(controlPainter{p}))
+		if !indeterminate {
+			return indicator
+		}
+		return &appearanceSpinner{Widget: indicator, appearance: AppearanceContext{p}}
 	})
 }
+
+type appearanceSpinner struct {
+	*progress.Widget
+	appearance AppearanceContext
+}
+
+func (s *appearanceSpinner) Draw(ctx widget.Context, canvas widget.Canvas) {
+	if s.appearance.Snapshot().ReducedMotion {
+		ctx = staticSpinnerContext{ctx}
+	}
+	s.Widget.Draw(ctx, canvas)
+}
+
+type staticSpinnerContext struct{ widget.Context }
+
+func (staticSpinnerContext) ScheduleAnimationFrame() {}
 
 // Image displays a cover-cropped raster image with accessible alternative text.
 func Image(src image.Image, alt string, maxWidth, maxHeight, radius int) Component {

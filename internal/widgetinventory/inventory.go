@@ -62,6 +62,17 @@ func inventory(category string, entries []inventoryWidget) []widgetspec.Spec {
 			Lifecycle: "Create and update widgets on the UI thread. Widget subscriptions are released on unmount.",
 		}
 		spec.Limitations = entry.limitations
+		if spec.Limitations != "" {
+			spec.Limitations += " "
+		}
+		switch entry.id {
+		case "histogram", "audiowaveform":
+			spec.Limitations += "The raster plot uses semantic surface and accent colors. Shared controls use the active profile."
+		case "imageviewer", "thumbnail", "imagegallery", "imagecomparison", "cropeditor", "coloradjustment", "videoplayer":
+			spec.Limitations += "Shared controls follow the appearance. Raster content and editing geometry follow the source media."
+		default:
+			spec.Limitations += "Composes shared GoYUI controls. Appearance, keyboard behavior, and geometry follow the underlying controls."
+		}
 		if entry.id == "audioplayer" || entry.id == "videoplayer" {
 			spec.Availability = "Available with a host-supplied MediaTransport."
 		}

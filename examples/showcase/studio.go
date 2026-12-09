@@ -11,18 +11,19 @@ import (
 )
 
 const (
-	overviewID   = "overview"
-	inputID      = "input"
-	layoutID     = "layout"
-	jobsID       = "jobs"
-	filesID      = "files"
-	dataID       = "data"
-	chartsID     = "charts"
-	feedbackID   = "feedback"
-	navigationID = "navigation"
-	settingsID   = "settings"
-	graphicsID   = "graphics"
-	registryID   = "registry"
+	overviewID         = "overview"
+	inputID            = "input"
+	layoutID           = "layout"
+	jobsID             = "jobs"
+	filesID            = "files"
+	dataID             = "data"
+	chartsID           = "charts"
+	feedbackID         = "feedback"
+	navigationID       = "navigation"
+	settingsID         = "settings"
+	graphicsID         = "graphics"
+	registryID         = "registry"
+	navigationMinWidth = 216
 )
 
 type demo struct {
@@ -41,8 +42,9 @@ type studio struct {
 	demos                                                               []demo
 	page, search, navSelection, message                                 yui.Value[string]
 	tab, themeIndex                                                     yui.Value[int]
+	modeIndex, densityIndex, accentIndex                                yui.Value[int]
 	leftRatio, ratio                                                    yui.Value[float32]
-	dark, narrow, closeRequested                                        bool
+	narrow, closeRequested                                              bool
 	preview, inspector, source, docs, monitor, layoutView, catalogTiles *yui.Region
 	navRoot                                                             yui.Value[yui.TreeNode]
 	events                                                              *eventMonitor
@@ -56,7 +58,10 @@ type studio struct {
 	category                                                            yui.Value[string]
 }
 
-var themeNames = []string{"Fluent", "Material", "Cupertino", "DevTools"}
+var themeNames = []string{"Windows 11", "System", "Fluent", "Material", "Cupertino", "DevTools"}
+var modeNames = []string{"System", "Light", "Dark"}
+var densityNames = []string{"Standard", "Compact", "Comfortable"}
+var accentNames = []string{"Profile or system", "Blue", "Teal", "Purple"}
 
 func newStudio(ctx context.Context) (*studio, error) {
 	art, err := decodeArtwork()
@@ -71,6 +76,7 @@ func newStudio(ctx context.Context) (*studio, error) {
 		ctx: ctx, app: yui.NewDesktop("GoYUI Studio", 1440, 900, 900, 650), artwork: art,
 		page: yui.NewValue(overviewID), navSelection: yui.NewValue(overviewID), search: yui.NewValue(""), message: yui.NewValue(""),
 		tab: yui.NewValue(0), themeIndex: yui.NewValue(0), leftRatio: yui.NewValue(float32(0.18)), ratio: yui.NewValue(float32(0.72)),
+		modeIndex: yui.NewValue(0), densityIndex: yui.NewValue(0), accentIndex: yui.NewValue(0),
 		navRoot: yui.NewValue(yui.TreeNode{}), category: yui.NewValue(""),
 	}
 	s.events = newEventMonitor(s)
@@ -119,6 +125,10 @@ func newStudio(ctx context.Context) (*studio, error) {
 	})
 	s.app.OnResize(func(w, _ int) {
 		narrow := w < 1050
+		if narrow && w > navigationMinWidth {
+			// The pinned splitter applies its minimums while dragging.
+			s.leftRatio.Set(max(s.leftRatio.Get(), float32(navigationMinWidth)/float32(w)))
+		}
 		if narrow == s.narrow {
 			return
 		}
@@ -134,7 +144,11 @@ func newStudio(ctx context.Context) (*studio, error) {
 }
 
 func (s *studio) useTheme() error {
-	return s.app.UseTheme([]yui.Theme{yui.Fluent, yui.Material, yui.Cupertino, yui.DevTools}[s.themeIndex.Get()], s.dark, 0x087F83)
+	profile := [...]yui.Theme{yui.Windows11, yui.System, yui.Fluent, yui.Material, yui.Cupertino, yui.DevTools}[s.themeIndex.Get()]
+	mode := [...]yui.ColorMode{yui.SystemMode, yui.LightMode, yui.DarkMode}[s.modeIndex.Get()]
+	accent := [...]uint32{0, 0x0078D4, 0x087F83, 0x774DA9}[s.accentIndex.Get()]
+	return s.app.UseAppearance(yui.AppearanceOptions{Profile: profile, Mode: mode, Accent: accent,
+		SystemAccent: profile == yui.Windows11, Density: yui.Density(s.densityIndex.Get())})
 }
 
 func (s *studio) applyTheme() {
@@ -142,15 +156,18 @@ func (s *studio) applyTheme() {
 		s.app.ShowError("Change theme", err)
 		return
 	}
-	if err := s.rebuild(); err != nil {
-		s.app.ShowError("Build Studio", err)
-		return
-	}
 	s.note("shell.theme", "change", themeNames[s.themeIndex.Get()])
 }
 
 func (s *studio) selectTheme(index int) { s.themeIndex.Set(index); s.applyTheme() }
-func (s *studio) toggleDark()           { s.dark = !s.dark; s.applyTheme() }
+func (s *studio) toggleDark() {
+	if s.app.Appearance().Dark {
+		s.modeIndex.Set(1)
+	} else {
+		s.modeIndex.Set(2)
+	}
+	s.applyTheme()
+}
 
 func (s *studio) rebuild() error {
 	s.preview, s.inspector, s.source, s.docs, s.monitor = yui.NewRegion(nil), yui.NewRegion(nil), yui.NewRegion(nil), yui.NewRegion(nil), yui.NewRegion(nil)
@@ -162,13 +179,14 @@ func (s *studio) rebuild() error {
 			s.replace(s.catalogTiles, s.catalogGrid())
 		}
 	}).HideLabel().Placeholder("Search demos or widgets").FocusWith(&searchFocus)
+	themes := make([]yui.MenuItem, len(themeNames))
+	for i, name := range themeNames {
+		themes[i] = yui.MenuItem{Label: name, Action: func() { s.selectTheme(i) }}
+	}
 	menuBar := yui.MenuBar(
 		yui.MenuItem{Label: "File", Children: []yui.MenuItem{{Label: "Reset demo", Action: s.reset}, {Label: "Exit", Action: s.app.Close}}},
 		yui.MenuItem{Label: "View", Children: []yui.MenuItem{
-			{Label: "Theme", Children: []yui.MenuItem{
-				{Label: "Fluent", Action: func() { s.selectTheme(0) }}, {Label: "Material", Action: func() { s.selectTheme(1) }},
-				{Label: "Cupertino", Action: func() { s.selectTheme(2) }}, {Label: "DevTools", Action: func() { s.selectTheme(3) }},
-			}},
+			{Label: "Theme", Children: themes},
 			{Label: "Toggle light / dark", Action: s.toggleDark}, {Label: "Toggle event monitor", Action: s.toggleMonitor},
 		}},
 		yui.MenuItem{Label: "Widgets", Children: []yui.MenuItem{
@@ -196,7 +214,7 @@ func (s *studio) rebuild() error {
 	if !s.narrow {
 		center = yui.Split(center, s.inspector, 375, 246, s.ratio)
 	}
-	body := yui.Split(yui.Outline(navigation), center, 150, 620, s.leftRatio)
+	body := yui.Split(yui.Outline(navigation), center, navigationMinWidth, 620, s.leftRatio)
 	if s.events.visible {
 		s.replace(s.monitor, s.events.panel())
 	}

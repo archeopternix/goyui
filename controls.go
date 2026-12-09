@@ -7,6 +7,7 @@ import (
 
 	"github.com/gogpu/ui/core/button"
 	"github.com/gogpu/ui/core/textfield"
+	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/state"
 	"github.com/gogpu/ui/widget"
@@ -26,6 +27,8 @@ type buttonSpec struct {
 	onClick     func()
 	textValue   state.ReadonlySignal[string]
 	small       bool
+	explicit    bool
+	destructive bool
 }
 
 // Button creates a button with the given label.
@@ -40,24 +43,35 @@ func (b *ButtonBuilder) ID(id string) *ButtonBuilder {
 // Primary gives the button a filled appearance.
 func (b *ButtonBuilder) Primary() *ButtonBuilder {
 	b.spec.variant = button.Filled
+	b.spec.explicit, b.spec.destructive = true, false
+	return b
+}
+
+// Destructive gives a potentially destructive action the profile's error color.
+func (b *ButtonBuilder) Destructive() *ButtonBuilder {
+	b.spec.variant = button.Filled
+	b.spec.explicit, b.spec.destructive = true, true
 	return b
 }
 
 // Secondary gives the button an outlined appearance.
 func (b *ButtonBuilder) Secondary() *ButtonBuilder {
 	b.spec.variant = button.Outlined
+	b.spec.explicit, b.spec.destructive = true, false
 	return b
 }
 
 // TextOnly displays the button without a filled or outlined background.
 func (b *ButtonBuilder) TextOnly() *ButtonBuilder {
 	b.spec.variant = button.TextOnly
+	b.spec.explicit, b.spec.destructive = true, false
 	return b
 }
 
 // Tonal gives the button a secondary filled appearance.
 func (b *ButtonBuilder) Tonal() *ButtonBuilder {
 	b.spec.variant = button.Tonal
+	b.spec.explicit, b.spec.destructive = true, false
 	return b
 }
 
@@ -110,7 +124,7 @@ func (b *ButtonBuilder) Build() (Node, error) {
 func (s buttonSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget {
 	options := []button.Option{
 		button.TextOpt(s.text), button.VariantOpt(s.variant), button.Disabled(s.disabled),
-		button.OnClick(s.onClick), button.PainterOpt(p.button),
+		button.OnClick(s.onClick), button.PainterOpt(buttonAppearance{controlPainter{p}, s.explicit, s.destructive}),
 	}
 	if !s.disabled && s.enabledWhen != nil {
 		options = append(options, button.DisabledReadonlySignal(invertedBool{s.enabledWhen}))
@@ -306,12 +320,16 @@ func (b *TextFieldBuilder) Build() (Node, error) {
 }
 
 func (s textFieldSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget {
+	var appearanceView *appearanceField
 	options := []textfield.Option{
 		textfield.A11yLabel(s.label), textfield.Placeholder(s.placeholder), textfield.ValueSignal(s.value),
-		textfield.InputTypeOpt(s.inputType), textfield.PainterOpt(p.field), textfield.MaxLength(s.maxLength),
+		textfield.InputTypeOpt(s.inputType), textfield.PainterOpt(controlPainter{p}), textfield.MaxLength(s.maxLength),
 	}
-	if s.applyValue != nil || s.onChange != nil {
+	if s.applyValue != nil || s.onChange != nil || s.validate != nil || s.validateInput != nil {
 		options = append(options, textfield.OnChange(func(text string) {
+			if appearanceView != nil && p.current().tokens.Profile == Windows11 && appearanceView.hasError != appearanceView.field.HasError() {
+				appearanceView.MarkNeedsLayout()
+			}
 			if s.applyValue != nil && s.validationMessage(text) == "" {
 				s.applyValue(text)
 			}
@@ -338,8 +356,12 @@ func (s textFieldSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget
 		s.focus.target = field
 	}
 	var content widget.Widget = field
+	if p.live != nil || p.current().tokens.Profile == Windows11 {
+		appearanceView = &appearanceField{Pane: Slot(field), field: field, appearance: AppearanceContext{p}}
+		content = appearanceView
+	}
 	if !s.hideLabel && s.label != "" {
-		content = primitives.VBox(primitives.Text(s.label), field).Gap(4).CrossAlign(primitives.CrossAxisStretch)
+		content = primitives.VBox(primitives.Text(s.label), content).Gap(4).CrossAlign(primitives.CrossAxisStretch)
 	}
 	if s.watch != nil {
 		pane := Slot(content)
@@ -347,4 +369,29 @@ func (s textFieldSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget
 		return pane
 	}
 	return content
+}
+
+type appearanceField struct {
+	*Pane
+	field      *textfield.Widget
+	appearance AppearanceContext
+	hasError   bool
+}
+
+func (f *appearanceField) Layout(ctx widget.Context, limits geometry.Constraints) geometry.Size {
+	style := f.appearance.Snapshot()
+	if style.Profile != Windows11 {
+		return f.Pane.Layout(ctx, limits)
+	}
+	f.hasError = f.field.HasError()
+	var errorHeight float32
+	if f.hasError {
+		errorHeight = style.BodySize + 6
+	}
+	fieldLimits := limits
+	fieldLimits.MinHeight = 0
+	size := f.Pane.Layout(ctx, fieldLimits.TightenHeight(style.ControlHeight))
+	size = limits.Constrain(geometry.Sz(size.Width, size.Height+errorHeight))
+	f.SetBounds(geometry.FromPointSize(f.Bounds().Min, size))
+	return size
 }

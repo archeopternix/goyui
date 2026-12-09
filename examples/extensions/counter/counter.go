@@ -10,9 +10,19 @@ import (
 
 // Badge adapts the GoGPU badge without depending on GoYUI's internal types.
 func Badge(count yui.Value[int]) yui.Component {
-	return yui.Native(func() widget.Widget {
-		return badge.New(badge.CountSignal(count), badge.ShowZero(true))
+	return yui.NativeWithAppearance(func(appearance yui.AppearanceContext) widget.Widget {
+		return badge.New(badge.CountSignal(count), badge.ShowZero(true), badge.PainterOpt(counterPainter{appearance}))
 	})
+}
+
+type counterPainter struct{ appearance yui.AppearanceContext }
+
+func (p counterPainter) PaintBadge(canvas widget.Canvas, state badge.PaintState) {
+	style := p.appearance.Snapshot()
+	state.ColorScheme = badge.BadgeColorScheme{
+		Background: style.Accent, Label: style.OnAccent, DisabledBackground: style.Surface, DisabledLabel: style.MutedText,
+	}
+	badge.DefaultPainter{}.PaintBadge(canvas, state)
 }
 
 // Panel composes a heading, the native badge, and an action.

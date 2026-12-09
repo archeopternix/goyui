@@ -27,6 +27,15 @@ type Node struct {
 // Native adapts a factory that returns a fresh, non-nil GoGPU widget per mount.
 type Native func() widget.Widget
 
+// NativeWithAppearance adapts a native widget factory that reads the window's
+// appearance at layout and paint time.
+func NativeWithAppearance(factory func(AppearanceContext) widget.Widget) Component {
+	if factory == nil {
+		return Native(nil)
+	}
+	return nativeFactory(func(p painters) widget.Widget { return factory(AppearanceContext{style: p}) })
+}
+
 // WrapNative decorates the native widget built for content, using the active
 // design system. The wrapper owns the resulting widget's lifecycle.
 func WrapNative(content Component, wrap func(widget.Widget) widget.Widget) Component {

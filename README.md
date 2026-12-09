@@ -26,7 +26,7 @@ func main() {
 
 Use `Row`, `Column`, and `Grid` to compose controls. Create and update widgets on the UI thread. Workers can call `App.Post` to queue bounded UI work and wake an idle window. A successful post means the callback was queued. Cancelling its context or shutting down the app can discard a pending callback. On Windows, close veto requires the pinned [GoGPU close-veto patch](docs/backend-capabilities.md).
 
-Use `TextArea("Notes", notes)` for a multiline string binding. It supports keyboard selection, clipboard shortcuts, and scrolling.
+Use `TextArea("Notes", notes)` for an editable multiline string binding or `ReadOnlyTextArea("Notes", notes.AsReadonly())` for a selectable, copyable preview.
 
 [GoYUI Studio](examples/showcase/README.md) demonstrates native controls, data views, file and job workflows, and GPU rendering through the public GoYUI API. The [backend feasibility report](docs/backend-capabilities.md) records the verified GoGPU capabilities on Windows.
 
@@ -38,6 +38,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-showcase.ps1
 ```
 
 The script builds for the host with CGO disabled and applies the pinned close-veto patch on Windows. Set `-OutputPath` to choose another artifact path. Relative output paths are resolved from the caller's directory.
+
+## Window appearance
+
+The default window profile is Fluent. Opt in to Windows system appearance and compact spacing with:
+
+```go
+yui.Window("Example").Appearance(yui.AppearanceOptions{
+	Profile: yui.System,
+	Density: yui.Compact,
+}).Children(yui.Button("Save").Primary())
+```
+
+`System` resolves to the Windows 11 profile on Windows and Fluent on other platforms. `Windows11` selects the Windows profile explicitly. Set `Mode` to `LightMode`, `DarkMode`, or `SystemMode`, and set `Accent` to an RGB hex value or enable `SystemAccent`. On Windows, system preferences refresh on supported registry changes and when the window regains focus. An explicit `Window.Theme` overrides the appearance profile. `App.UseAppearance` changes the mounted window on the UI thread, preserving widget instances and bindings. Standard, compact, and comfortable density affect Windows 11 buttons, fields, dropdown triggers, and panels.
+
+Existing `Theme`, `WithTheme`, and `UseTheme` calls continue to support Fluent, Material, Cupertino, and DevTools. Window chrome and native pickers come from the OS. GoGPU paints the controls. The [backend report](docs/backend-capabilities.md) lists profile coverage and fallbacks.
 
 ## File-job example
 
@@ -54,6 +69,8 @@ Applications can build this workflow with `FilePicker`, `DirectoryPicker`, `NewJ
 ## Widget extensions
 
 The [extensions example](examples/extensions) registers a composite and a native GoGPU-backed widget from a separate package. Export the application's catalog or render a widget's Markdown reference from the same registered descriptors.
+
+`NativeWithAppearance` supplies an `AppearanceContext` to a custom GoGPU widget. Call `Snapshot` during layout and painting to read the current semantic colors and metrics.
 
 ```powershell
 go run ./examples/extensions -catalog

@@ -46,32 +46,29 @@ func ImageHistogram(ctx context.Context, src image.Image, maxSamples int) ([256]
 
 // Histogram draws a luminance distribution returned by ImageHistogram.
 func Histogram(label string, bins yui.Value[[256]uint64]) yui.Component {
-	return yui.Column().Gap(4).Children(yui.Text(label).Bold(), mediaRaster(label, 145, []rasterBinding{watchRaster(bins)}, func(w, h int) *image.RGBA {
+	return yui.Column().Gap(4).Children(yui.Text(label).Bold(), mediaPlot(label, 145, []rasterBinding{watchRaster(bins)}, func(w, h int, colors plotColors) *image.RGBA {
 		data := bins.Get()
 		peak := uint64(1)
 		for _, count := range data {
 			peak = max(peak, count)
 		}
-		canvas := plotBackground(w, h)
+		canvas := plotBackground(w, h, colors.surface)
+		ink := image.NewUniform(colors.accent)
 		for i, count := range data {
 			x0, x1 := i*w/256, (i+1)*w/256
 			magnitude := int(float64(count) * float64(h) / float64(peak))
 			if magnitude > 0 {
-				plotBar(canvas, x0, h-magnitude, max(x0+1, x1), h)
+				draw.Draw(canvas, image.Rect(x0, h-magnitude, max(x0+1, x1), h), ink, image.Point{}, draw.Src)
 			}
 		}
 		return canvas
 	}), yui.Text("Dark to light").Size(12))
 }
 
-func plotBackground(width, height int) *image.RGBA {
+func plotBackground(width, height int, surface color.NRGBA) *image.RGBA {
 	canvas := image.NewRGBA(image.Rect(0, 0, width, height))
-	draw.Draw(canvas, canvas.Bounds(), image.NewUniform(color.RGBA{R: 18, G: 29, B: 42, A: 255}), image.Point{}, draw.Src)
+	draw.Draw(canvas, canvas.Bounds(), image.NewUniform(surface), image.Point{}, draw.Src)
 	return canvas
-}
-
-func plotBar(canvas *image.RGBA, x0, y0, x1, y1 int) {
-	draw.Draw(canvas, image.Rect(x0, y0, x1, y1), image.NewUniform(color.RGBA{R: 102, G: 217, B: 207, A: 255}), image.Point{}, draw.Src)
 }
 
 // CropEditor previews a crop in source pixel coordinates. Apply delivers the

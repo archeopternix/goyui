@@ -8,6 +8,7 @@ import (
 
 	_ "github.com/gogpu/gg/gpu"
 	"github.com/gogpu/gogpu"
+	"github.com/gogpu/gpucontext"
 	"github.com/gogpu/ui/app"
 	"github.com/gogpu/ui/desktop"
 	"github.com/gogpu/ui/state"
@@ -26,19 +27,22 @@ func NewValue[T any](initial T) Value[T] { return state.NewSignal(initial) }
 
 // App owns a native desktop window and dispatches work to its UI thread.
 type App struct {
-	host         atomic.Pointer[gogpu.App]
-	ui           *app.App
-	dispatchMu   sync.Mutex
-	pending      []func()
-	space        chan struct{}
-	wake         func()
-	done         chan struct{}
-	started      atomic.Bool
-	design       Theme
-	contentStyle painters
-	closeRequest func() bool
-	windowWidth  int
-	windowHeight int
+	host                atomic.Pointer[gogpu.App]
+	ui                  *app.App
+	dispatchMu          sync.Mutex
+	pending             []func()
+	space               chan struct{}
+	wake                func()
+	done                chan struct{}
+	started             atomic.Bool
+	design              Theme
+	contentStyle        appearanceSource
+	appearance          AppearanceOptions
+	preferences         systemPreferences
+	stopAppearanceWatch func()
+	closeRequest        func() bool
+	windowWidth         int
+	windowHeight        int
 }
 
 var errAppClosed = errors.New("application closed")
@@ -75,29 +79,72 @@ func NewDesktop(title string, width, height, minWidth, minHeight int) *App {
 	return NewApp(title, width, height, minWidth, minHeight, nil)
 }
 
-// UseTheme selects the design for content built by SetContent.
-// Call it on the UI thread, then rebuild the content that uses the new design.
+// UseTheme selects a design and color mode on the UI thread.
 // Accent is an RGB hex value. Zero uses the design's default.
 func (a *App) UseTheme(design Theme, dark bool, accent uint32) error {
-	palette, style, err := design.resolveMode(dark, accent)
+	mode := LightMode
+	if dark {
+		mode = DarkMode
+	}
+	return a.UseAppearance(AppearanceOptions{Profile: design, Mode: mode, Accent: accent & 0xffffff})
+}
+
+// UseAppearance changes this window's appearance on the UI thread.
+func (a *App) UseAppearance(options AppearanceOptions) error {
+	var preferences systemPreferences
+	if options.readsSystem() {
+		preferences = readSystemPreferences()
+	}
+	return a.applyAppearance(options, preferences)
+}
+
+func (a *App) applyAppearance(options AppearanceOptions, preferences systemPreferences) error {
+	style, err := options.resolve(preferences)
 	if err != nil {
 		return err
 	}
-	a.contentStyle = style
-	a.SetTheme(palette)
+	a.appearance, a.preferences = options, preferences
+	a.contentStyle.Store(style.fixed)
+	host := a.backend()
+	markAppearanceLayout(a.ui.Window().Root())
+	a.SetTheme(style.fixed.palette)
+	if a.started.Load() {
+		a.syncAppearanceWatch()
+		host.RequestRedraw()
+	}
 	return nil
+}
+
+func markAppearanceLayout(root widget.Widget) {
+	if root == nil {
+		return
+	}
+	if cached, ok := root.(interface{ InvalidateLayoutCache() }); ok {
+		cached.InvalidateLayoutCache()
+	}
+	for _, child := range root.Children() {
+		markAppearanceLayout(child)
+	}
+}
+
+func (a *App) resolvedStyle() (painters, error) {
+	style := painters{live: &a.contentStyle}
+	if a.contentStyle.Load() == nil {
+		_, defaults, err := a.design.resolve()
+		if err != nil {
+			return painters{}, err
+		}
+		style.fixed = defaults.fixed
+	}
+	return style, nil
 }
 
 // SetContent validates and mounts a component on the UI thread. The current
 // root remains mounted if building the replacement fails.
 func (a *App) SetContent(content Component) error {
-	style := a.contentStyle
-	if style.palette == nil {
-		_, defaults, err := a.design.resolve()
-		if err != nil {
-			return err
-		}
-		style = defaults
+	style, err := a.resolvedStyle()
+	if err != nil {
+		return err
 	}
 	root, err := buildContent(content, style)
 	if err != nil {
@@ -109,8 +156,15 @@ func (a *App) SetContent(content Component) error {
 
 func (a *App) init(config gogpu.Config, palette *theme.Theme) *gogpu.App {
 	host := gogpu.NewApp(config)
+	source := host.EventSource()
+	events := appearanceEvents{
+		EventSource:        source,
+		PointerEventSource: source.(gpucontext.PointerEventSource),
+		ScrollEventSource:  source.(gpucontext.ScrollEventSource),
+		onFocus:            a.refreshSystemAppearance,
+	}
 	a.ui = app.New(app.WithWindowProvider(host), app.WithPlatformProvider(host),
-		app.WithEventSource(host.EventSource()), app.WithTheme(palette))
+		app.WithEventSource(events), app.WithTheme(palette))
 	host.OnSurfaceAvailable(func() {
 		host.PrimaryWindow().SetOnClose(func() bool {
 			if a.closeRequest != nil && !a.closeRequest() {
@@ -130,6 +184,50 @@ func (a *App) init(config gogpu.Config, palette *theme.Theme) *gogpu.App {
 	})
 	a.host.Store(host)
 	return host
+}
+
+// Keep GoGPU/UI's focus handler and its detailed pointer and scroll events.
+type appearanceEvents struct {
+	gpucontext.EventSource
+	gpucontext.PointerEventSource
+	gpucontext.ScrollEventSource
+	onFocus func()
+}
+
+func (e appearanceEvents) OnFocus(fn func(bool)) {
+	e.EventSource.OnFocus(func(focused bool) {
+		fn(focused)
+		if focused {
+			e.onFocus()
+		}
+	})
+}
+
+func (a *App) refreshSystemAppearance() {
+	if a.appearance.readsSystem() {
+		if preferences := readSystemPreferences(); preferences != a.preferences {
+			_ = a.applyAppearance(a.appearance, preferences)
+		}
+	}
+}
+
+func (a *App) syncAppearanceWatch() {
+	if !a.appearance.readsSystem() {
+		a.cancelAppearanceWatch()
+		return
+	}
+	if a.stopAppearanceWatch == nil {
+		a.stopAppearanceWatch = watchSystemAppearance(func(ctx context.Context) {
+			_ = a.Post(ctx, a.refreshSystemAppearance)
+		})
+	}
+}
+
+func (a *App) cancelAppearanceWatch() {
+	if a.stopAppearanceWatch != nil {
+		a.stopAppearanceWatch()
+		a.stopAppearanceWatch = nil
+	}
 }
 
 func (a *App) backend() *gogpu.App {
@@ -228,6 +326,8 @@ func (a *App) Run() error {
 	}
 	defer a.stopDispatch()
 	host := a.backend()
+	a.syncAppearanceWatch()
+	defer a.cancelAppearanceWatch()
 	return desktop.Run(host, a.ui)
 }
 
@@ -245,6 +345,12 @@ func (a *App) SetRoot(root widget.Widget) {
 func (a *App) SetTheme(palette *theme.Theme) {
 	a.backend()
 	a.ui.SetTheme(palette)
+}
+
+// Appearance returns the current GoYUI style for this window.
+func (a *App) Appearance() AppearanceSnapshot {
+	style, _ := a.resolvedStyle()
+	return (AppearanceContext{style: style}).Snapshot()
 }
 
 // Context returns the window context for focus, overlays and invalidation.

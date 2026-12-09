@@ -50,7 +50,7 @@ func (d *inputDemo) submit(value string) {
 	d.studio.note("input.name", "submit", "Valid name")
 }
 func (d *inputDemo) nameEditor() yui.Component {
-	return yui.TextField("Sample name").HideLabel().Bind(d.name).MaxLength(40).
+	return yui.TextField("Sample name").HideLabel().Bind(d.name).MaxLength(40).Validate(validName).
 		OnChange(func(v string) {
 			d.result.Set(validName(v))
 			d.studio.note("input.name", "change", fmt.Sprintf("%d characters", utf8.RuneCountInString(v)))
@@ -70,12 +70,23 @@ func (d *inputDemo) preview() yui.Component {
 			s.note("input.button."+strings.ToLower(name), "activate", name)
 		})
 	}
-	buttons := wrapping(variant("Filled").Primary(), variant("Outlined"), variant("Text").TextOnly(),
-		variant("Tonal").Tonal(), action("Disabled", func() { s.note("input.button.disabled", "activate", "") }).Disabled(true))
-	return yui.Column().Padding(22).Gap(14).Children(heading("Input controls"), card(label("Buttons"), buttons),
+	buttons := wrapping(yui.Button("Neutral").Small().OnClick(func() { d.result.Set("Neutral activated.") }),
+		variant("Filled").Primary(), variant("Outlined"), variant("Text").TextOnly(),
+		variant("Tonal").Tonal(), variant("Destructive").Destructive(),
+		action("Disabled", func() { s.note("input.button.disabled", "activate", "") }).Disabled(true))
+	changeAppearance := func(int, string) { s.applyTheme() }
+	appearance := card(label("Appearance"), wrapping(
+		frame(150, 0, yui.Column().Gap(4).Children(yui.Label("Color mode"), yui.DropdownWith("", "Color mode", modeNames, s.modeIndex, changeAppearance))),
+		frame(150, 0, yui.Column().Gap(4).Children(yui.Label("Density"), yui.DropdownWith("", "Density", densityNames, s.densityIndex, changeAppearance))),
+		frame(175, 0, yui.Column().Gap(4).Children(yui.Label("Accent"), yui.DropdownWith("", "Accent", accentNames, s.accentIndex, changeAppearance))),
+	))
+	return yui.Column().Padding(22).Gap(14).Children(heading("Input controls"), appearance, card(label("Buttons"), buttons,
+		wrapping(yui.Button("Änderungen für dieses Projekt speichern").Primary().OnClick(func() { d.result.Set("Änderungen gespeichert.") }),
+			yui.Button("Save changes for this project").Secondary().OnClick(func() { d.result.Set("Changes saved.") }))),
 		card(label("Sample name"), d.nameEditor(), yui.Row().Gap(8).Children(action("Submit", func() { d.submit(d.name.Get()) }).Primary(),
 			action("Clear", func() { d.name.Set(""); d.result.Set(""); s.note("input.name", "clear", "") })), yui.BoundLabel(d.result)),
 		card(yui.TextArea("Notes", d.notes)),
+		card(yui.ReadOnlyTextArea("Notes preview (read-only)", d.notes.AsReadonly())),
 		card(label("Selection"),
 			yui.CheckboxWith("Include notes", d.checked, yui.CheckboxOptions{OnChange: func(v bool) { s.note("input.notes", "change", fmt.Sprint(v)) }}),
 			yui.CheckboxWith("Mixed selection", nil, yui.CheckboxOptions{Indeterminate: true, Disabled: true}),

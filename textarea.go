@@ -22,30 +22,37 @@ func TextArea(label string, value Value[string]) Component {
 		if binding == nil {
 			binding = NewValue("")
 		}
-		edit := &textArea{label: label, value: binding, palette: p.palette.Colors, reveal: true}
-		edit.SetVisible(true)
-		edit.SetEnabled(true)
-		edit.syncText()
-		if label == "" {
-			return edit
-		}
-		return primitives.VBox(primitives.Text(label), edit).Gap(4).CrossAlign(primitives.CrossAxisStretch)
+		return newTextArea(p, label, binding, binding.Set)
 	})
 }
 
-const (
-	textAreaFont    = 14
-	textAreaLine    = 21
-	textAreaPadding = 7
-)
+// ReadOnlyTextArea displays multiline text that users can select, copy, and scroll.
+func ReadOnlyTextArea(label string, value ReadonlyValue[string]) Component {
+	return nativeFactory(func(p painters) widget.Widget { return newTextArea(p, label, value, nil) })
+}
+
+func newTextArea(p painters, label string, value ReadonlyValue[string], update func(string)) widget.Widget {
+	if value == nil {
+		value = NewValue("")
+	}
+	edit := &textArea{label: label, value: value, update: update, appearance: AppearanceContext{p}, reveal: true}
+	edit.SetVisible(true)
+	edit.SetEnabled(true)
+	edit.syncText()
+	if label == "" {
+		return edit
+	}
+	return primitives.VBox(primitives.Text(label), edit).Gap(4).CrossAlign(primitives.CrossAxisStretch)
+}
 
 // The pinned GoGPU text field lays out and navigates a single line.
 // Use the canvas's shaped caret positions to keep multiline input aligned.
 type textArea struct {
 	widget.WidgetBase
-	palette       theme.ColorPalette
+	appearance    AppearanceContext
 	label, text   string
-	value         Value[string]
+	value         ReadonlyValue[string]
+	update        func(string)
 	runes         []rune
 	lines         []int
 	caret, anchor int
@@ -94,7 +101,7 @@ func (*textArea) AccessibilityHint() string           { return "" }
 func (e *textArea) AccessibilityValue() string        { return e.value.Get() }
 func (*textArea) AccessibilityActions() []a11y.Action { return nil }
 func (e *textArea) AccessibilityState() a11y.State {
-	return a11y.State{Focused: e.IsFocused(), Hidden: !e.IsVisible(), Disabled: !e.IsEnabled()}
+	return a11y.State{Focused: e.IsFocused(), Hidden: !e.IsVisible(), Disabled: !e.IsEnabled(), ReadOnly: e.update == nil}
 }
 
 func (e *textArea) Layout(_ widget.Context, c geometry.Constraints) geometry.Size {
@@ -102,11 +109,14 @@ func (e *textArea) Layout(_ widget.Context, c geometry.Constraints) geometry.Siz
 	if !c.HasBoundedWidth() {
 		width = 320
 	}
-	return c.Constrain(geometry.Sz(width, 5*textAreaLine+2*textAreaPadding))
+	style := e.appearance.Snapshot()
+	return c.Constrain(geometry.Sz(width, 5*textAreaLineHeight(style)+2*style.FieldPadding))
 }
 
-func (e *textArea) area() geometry.Rect {
-	return e.Bounds().Inset(geometry.UniformInsets(textAreaPadding))
+func textAreaLineHeight(style AppearanceSnapshot) float32 { return style.BodySize * 1.5 }
+
+func (e *textArea) area(style AppearanceSnapshot) geometry.Rect {
+	return e.Bounds().Inset(geometry.UniformInsets(style.FieldPadding))
 }
 
 func (e *textArea) lineFor(pos int) int {
@@ -120,43 +130,54 @@ func (e *textArea) lineEnd(line int) int {
 	return e.lines[line+1] - 1
 }
 
-func (e *textArea) lastTop() int {
-	return max(0, len(e.lines)-max(1, int(e.area().Height()/textAreaLine)))
+func (e *textArea) lastTop(style AppearanceSnapshot) int {
+	return max(0, len(e.lines)-max(1, int(e.area(style).Height()/textAreaLineHeight(style))))
 }
 
 func (e *textArea) Draw(ctx widget.Context, canvas widget.Canvas) {
 	e.syncText()
-	bounds, area := e.Bounds(), e.area()
+	resolved := e.appearance.style.current()
+	style := resolved.tokens
+	if ctx != nil {
+		if palette, ok := ctx.ThemeProvider().(*theme.Theme); ok && palette != nil && palette != resolved.palette {
+			colors := palette.Colors
+			style.Surface, style.Text, style.Outline, style.FocusRing = colors.Surface, colors.OnSurface, colors.Outline, colors.Primary
+			style.Selection = colors.Surface.Lerp(colors.Primary, .3)
+		}
+	}
+	lineHeight := textAreaLineHeight(style)
+	bounds, area := e.Bounds(), e.area(style)
 	if area.IsEmpty() {
 		return
 	}
-	palette := e.palette
-	if ctx != nil {
-		if current, ok := ctx.ThemeProvider().(*theme.Theme); ok && current != nil {
-			palette = current.Colors
-		}
-	}
 	focused := e.IsFocused()
-	border := palette.Outline
+	border := style.Outline
 	if focused {
-		border = palette.Primary
+		border = style.FocusRing
 	}
-	canvas.DrawRoundRect(bounds, palette.Surface, 4)
-	canvas.StrokeRoundRect(bounds, border, 4, 1)
+	fill := style.Surface
+	if e.update == nil {
+		fill = style.Background
+	}
+	canvas.DrawRoundRect(bounds, fill, style.ControlRadius)
+	canvas.StrokeRoundRect(bounds, border, style.ControlRadius, 1)
+	if focused && style.Profile == Windows11 {
+		canvas.StrokeRoundRect(bounds.Inset(geometry.UniformInsets(2)), border, max(0, style.ControlRadius-2), 1)
+	}
 	canvas.PushClip(area)
 	defer canvas.PopClip()
 
 	cursorLine := e.lineFor(e.caret)
-	rows := max(1, int(area.Height()/textAreaLine))
+	rows := max(1, int(area.Height()/lineHeight))
 	if e.reveal {
 		e.top = max(cursorLine-rows+1, min(e.top, cursorLine))
 	}
-	e.top = min(e.top, e.lastTop())
+	e.top = min(e.top, e.lastTop(style))
 	e.visibleCarets = e.visibleCarets[:0]
 	low, high := min(e.anchor, e.caret), max(e.anchor, e.caret)
 	for line := e.top; line < min(len(e.lines), e.top+rows+1); line++ {
 		start, end := e.lines[line], e.lineEnd(line)
-		offsets := areaCaretOffsets(canvas, string(e.runes[start:end]), end-start)
+		offsets := areaCaretOffsets(canvas, string(e.runes[start:end]), end-start, style.BodySize)
 		e.visibleCarets = append(e.visibleCarets, offsets)
 	}
 	if e.reveal {
@@ -167,33 +188,33 @@ func (e *textArea) Draw(ctx widget.Context, canvas widget.Canvas) {
 	for row, offsets := range e.visibleCarets {
 		line := e.top + row
 		start, end := e.lines[line], e.lineEnd(line)
-		x, y := area.Min.X-e.left, area.Min.Y+float32(row)*textAreaLine
+		x, y := area.Min.X-e.left, area.Min.Y+float32(row)*lineHeight
 		if a, b := max(low, start), min(high, end); focused && high > low && a <= b {
 			width := offsets[b-start] - offsets[a-start]
 			if high > end && line+1 < len(e.lines) {
 				width += 5
 			}
 			if width > 0 {
-				canvas.DrawRect(geometry.NewRect(x+offsets[a-start], y, width, textAreaLine), palette.Surface.Lerp(palette.Primary, 0.3))
+				canvas.DrawRect(geometry.NewRect(x+offsets[a-start], y, width, lineHeight), style.Selection)
 			}
 		}
-		canvas.DrawText(string(e.runes[start:end]), geometry.NewRect(x, y, max(area.Width()+e.left, offsets[len(offsets)-1]+1), textAreaLine),
-			textAreaFont, palette.OnSurface, false, widget.TextAlignLeft)
+		canvas.DrawText(string(e.runes[start:end]), geometry.NewRect(x, y, max(area.Width()+e.left, offsets[len(offsets)-1]+1), lineHeight),
+			style.BodySize, style.Text, false, widget.TextAlignLeft)
 		if focused && line == cursorLine {
-			canvas.DrawRect(geometry.NewRect(x+offsets[e.caret-start], y+2, 1, textAreaLine-4), border)
+			canvas.DrawRect(geometry.NewRect(x+offsets[e.caret-start], y+2, 1, lineHeight-4), border)
 		}
 	}
 }
 
-func areaCaretOffsets(canvas widget.Canvas, text string, count int) []float32 {
+func areaCaretOffsets(canvas widget.Canvas, text string, count int, fontSize float32) []float32 {
 	if shaper, ok := canvas.(widget.TextCaretPositioner); ok {
-		offsets := shaper.CaretOffsets(text, textAreaFont, false)
+		offsets := shaper.CaretOffsets(text, fontSize, false)
 		if len(offsets) == count+1 {
 			return offsets
 		}
 	}
 	offsets := make([]float32, count+1)
-	width := canvas.MeasureText(text, textAreaFont, false)
+	width := canvas.MeasureText(text, fontSize, false)
 	for i := 1; i <= count; i++ {
 		offsets[i] = width * float32(i) / float32(count)
 	}
@@ -216,8 +237,9 @@ func (e *textArea) Event(ctx widget.Context, input event.Event) bool {
 			return false
 		}
 		ctx.RequestFocus(e)
-		area := e.area()
-		row := max(0, int((ev.Position.Y-area.Min.Y)/textAreaLine))
+		style := e.appearance.Snapshot()
+		area := e.area(style)
+		row := max(0, int((ev.Position.Y-area.Min.Y)/textAreaLineHeight(style)))
 		line := min(e.top+row, len(e.lines)-1)
 		e.caret = e.lines[line]
 		if row < len(e.visibleCarets) {
@@ -235,7 +257,7 @@ func (e *textArea) Event(ctx widget.Context, input event.Event) bool {
 		if delta == 0 {
 			return false
 		}
-		next := min(e.lastTop(), max(0, e.top+delta))
+		next := min(e.lastTop(e.appearance.Snapshot()), max(0, e.top+delta))
 		if next == e.top {
 			return false
 		}
@@ -258,6 +280,9 @@ func (e *textArea) key(ev *event.KeyEvent) bool {
 			e.anchor, e.caret = 0, len(e.runes)
 			return true
 		case event.KeyC, event.KeyX:
+			if ev.Key == event.KeyX && e.update == nil {
+				return true
+			}
 			if start < end {
 				widget.ClipboardWrite(string(e.runes[start:end]))
 				if ev.Key == event.KeyX {
@@ -266,8 +291,10 @@ func (e *textArea) key(ev *event.KeyEvent) bool {
 			}
 			return true
 		case event.KeyV:
-			if text := widget.ClipboardRead(); text != "" {
-				e.replace(start, end, text)
+			if e.update != nil {
+				if text := widget.ClipboardRead(); text != "" {
+					e.replace(start, end, text)
+				}
 			}
 			return true
 		}
@@ -330,12 +357,15 @@ func (e *textArea) key(ev *event.KeyEvent) bool {
 }
 
 func (e *textArea) replace(start, end int, text string) {
+	if e.update == nil {
+		return
+	}
 	insert := []rune(normalizeLineBreaks(text))
 	if start == end && len(insert) == 0 {
 		return
 	}
 	value := string(slices.Replace(e.runes, start, end, insert...))
-	e.value.Set(value)
+	e.update(value)
 	e.syncText()
 	e.caret = min(start+len(insert), len(e.runes))
 	e.anchor = e.caret

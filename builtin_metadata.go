@@ -101,6 +101,7 @@ func describeBuiltin(spec *widgetspec.Spec) {
 	case "button":
 		argument("text", "string", "Visible action label.")
 		property("Primary", "style", "Use a filled button.", "")
+		property("Destructive", "style", "Use the profile's error color for a destructive action.", "")
 		property("Secondary", "style", "Use an outlined button.", "")
 		property("TextOnly", "style", "Display an unfilled text action.", "")
 		property("Tonal", "style", "Use a secondary filled appearance.", "")
@@ -122,6 +123,7 @@ func describeBuiltin(spec *widgetspec.Spec) {
 	case "textarea":
 		argument("label", "string", "Visible and accessible field label.")
 		binding("value", "Value[string]", "Share the current multiline text.", "two-way")
+		property("ReadOnlyTextArea", "constructor", "Display a read-only signal with keyboard selection, copying, and scrolling.", "")
 		spec.Accessibility = "Exposes a text-area role and supports Tab focus, keyboard selection, and clipboard shortcuts."
 		spec.Limitations = "Long lines scroll horizontally. Edits normalize CRLF and CR to LF."
 	case "checkbox":
@@ -186,7 +188,7 @@ func describeBuiltin(spec *widgetspec.Spec) {
 		}
 		padding := "0"
 		if spec.ID == "panel" {
-			padding = "12"
+			padding = "12 at standard density"
 		}
 		property("Padding", "int", "Nonnegative space around the children in logical pixels.", padding)
 		property("Gap", "int", "Nonnegative space between children in logical pixels.", "0")
@@ -247,5 +249,58 @@ func describeBuiltin(spec *widgetspec.Spec) {
 	}
 	if spec.ID == "button" || spec.ID == "textfield" {
 		property("ID", "string", "Unique ID of this component in the window.", "")
+	}
+	describeAppearance(spec)
+}
+
+func describeAppearance(spec *widgetspec.Spec) {
+	var appearance string
+	switch spec.ID {
+	case "button":
+		appearance = "Profile painter. Windows 11 uses a neutral default button and applies density to the standard size. Explicit Small keeps its own size."
+	case "textfield", "integerfield", "searchbox":
+		appearance = "Profile text-field painter. Windows 11 density controls the field height and inset. Editing and keyboard focus use GoGPU/UI."
+	case "textarea":
+		appearance = "GoYUI draws the focused border, selection, and caret from appearance tokens. Density controls inset. IME composition remains a backend gap."
+	case "dropdown":
+		appearance = "Profile painter. Windows 11 density controls the trigger height. GoGPU/UI supplies popup row geometry and interaction."
+	case "checkbox", "radio", "slider", "chip", "badge", "tabview":
+		appearance = "GoGPU/UI profile painter and widget geometry. The backend supplies interaction, keyboard handling where applicable, and accessibility."
+	case "progress":
+		appearance = "GoGPU/UI draws the circular indicator using the profile painter or semantic colors. Windows 11 shows a static arc when reduced motion is enabled."
+	case "progressbar":
+		appearance = "GoGPU/UI draws semantic progress and track colors. Windows 11 uses a thin track."
+	case "scrollview":
+		appearance = "GoGPU/UI scrollbar painter and scroll behavior. Track dimensions and drag hit targets use backend geometry."
+	case "dialog":
+		appearance = "Profile dialog painter. Overlay placement, default actions, Escape, and focus handling use GoGPU/UI."
+	case "filepicker", "directorypicker", "filedropzone":
+		appearance = "Composed GoYUI controls follow the window profile. The operating system draws supported native picker dialogs."
+	case "panel":
+		appearance = "GoYUI surface tokens and GoGPU/UI box layout. Explicit padding overrides the density default."
+	case "box", "separator", "statusbar", "notification", "toast", "settingspanel", "wizard", "jobactions", "jobprogress", "toolbar", "logviewer":
+		appearance = "Composed controls and semantic GoYUI surfaces follow the window appearance. Explicit sizes and gaps remain in logical pixels."
+	case "hbox", "vbox", "grid", "flexbox", "stack", "expanded", "repaintboundary":
+		appearance = "Layout or caching primitive. Child controls supply appearance and accessibility."
+	case "text", "markdownviewer":
+		appearance = "GoYUI typography and semantic text colors. GoGPU/UI supplies font shaping and fallback."
+	case "image", "gpuview":
+		appearance = "Application-supplied pixels or GPU drawing. Content dimensions and colors follow the caller or demo."
+	case "gridview":
+		appearance = "GoGPU/UI virtual layout with a Material painter in Material and a neutral semantic painter in other profiles. Cell sizes remain explicit."
+	case "splitview":
+		appearance = "Windows 11 uses a neutral GoGPU/UI painter. Other profiles use DevTools where available or the shared Material painter."
+	case "menu":
+		appearance = "Windows 11 uses GoGPU/UI's DevTools menu geometry with Windows profile colors. Menu input and placement use GoGPU/UI."
+	case "linechart", "treeview", "listview", "datatable", "collapsible", "popover", "docking":
+		appearance = "GoGPU/UI layout and interaction. DevTools uses its own painter. Other profiles fall back to shared Material geometry with profile colors."
+	case "stripe":
+		appearance = "Windows 11 uses a neutral text stripe with an active marker. DevTools and other profiles use their available GoGPU/UI painters. Geometry and input remain backend-owned."
+	}
+	if appearance != "" {
+		if spec.Limitations != "" {
+			spec.Limitations += " "
+		}
+		spec.Limitations += appearance
 	}
 }

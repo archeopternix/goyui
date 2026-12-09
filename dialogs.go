@@ -3,7 +3,6 @@ package yui
 import (
 	"github.com/gogpu/ui/core/dialog"
 	"github.com/gogpu/ui/primitives"
-	"github.com/gogpu/ui/theme/material3"
 )
 
 // Alert displays an informational native dialog on the UI thread.
@@ -13,13 +12,13 @@ func (a *App) Alert(title, message string) {
 
 // AlertWithOptions displays a message with configurable dismissal.
 func (a *App) AlertWithOptions(title, message string, dismissal DialogOptions) {
-	style := a.contentStyle
-	if style.material == nil {
+	style, err := a.resolvedStyle()
+	if err != nil {
 		_, style, _ = Fluent.resolve()
 	}
 	options := append(dismissal.native(), dialog.Title(title), dialog.MaxWidth(420),
 		dialog.Actions(dialog.Action{Label: "Close", Default: true}),
-		dialog.PainterOpt(material3.DialogPainter{Theme: style.material}))
+		dialog.PainterOpt(controlPainter{style}))
 	if message != "" {
 		options = append(options, dialog.Content(primitives.Text(message)))
 	}
@@ -50,13 +49,9 @@ func (a *App) ShowDialog(title string, content Component, onClose func(), action
 
 // ShowDialogWithOptions displays a modal dialog with configurable dismissal.
 func (a *App) ShowDialogWithOptions(title string, content Component, options DialogOptions, onClose func(), actions ...DialogAction) error {
-	style := a.contentStyle
-	if style.material == nil {
-		var err error
-		_, style, err = a.design.resolve()
-		if err != nil {
-			return err
-		}
+	style, err := a.resolvedStyle()
+	if err != nil {
+		return err
 	}
 	body, err := buildContent(content, style)
 	if err != nil {
@@ -67,7 +62,7 @@ func (a *App) ShowDialogWithOptions(title string, content Component, options Dia
 		choices[i] = dialog.Action{Label: action.Label, Default: action.Default, OnClick: action.Action}
 	}
 	native := append(options.native(), dialog.Title(title), dialog.Content(body), dialog.Actions(choices...), dialog.OnClose(onClose),
-		dialog.PainterOpt(material3.DialogPainter{Theme: style.material}))
+		dialog.PainterOpt(controlPainter{style}))
 	dialog.New(native...).Show(a.Context())
 	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/draw"
 	"io"
 	"math"
 	"math/bits"
@@ -134,9 +135,10 @@ func ReadWaveform(ctx context.Context, r io.Reader, samples int64, bins int) ([]
 // AudioWaveform displays downsampled peaks alongside seek and range controls.
 func AudioWaveform(label string, peaks yui.ReadonlyValue[[]WaveformPeak], duration yui.ReadonlyValue[time.Duration],
 	position yui.Value[time.Duration], selection yui.Value[TimeRange], onSeek func(time.Duration), onSelect func(TimeRange)) yui.Component {
-	view := mediaRaster(label, 135, []rasterBinding{watchRaster(peaks)}, func(w, h int) *image.RGBA {
+	view := mediaPlot(label, 135, []rasterBinding{watchRaster(peaks)}, func(w, h int, colors plotColors) *image.RGBA {
 		data := peaks.Get()
-		canvas := plotBackground(w, h)
+		canvas := plotBackground(w, h, colors.surface)
+		ink := image.NewUniform(colors.accent)
 		for x := 0; x < w && len(data) > 0; x++ {
 			from := int(float64(x) * float64(len(data)) / float64(w))
 			to := max(from+1, int(float64(x+1)*float64(len(data))/float64(w)))
@@ -147,7 +149,7 @@ func AudioWaveform(label string, peaks yui.ReadonlyValue[[]WaveformPeak], durati
 			}
 			top := int(float32(h-1) * (1 - cleanFloat(hi, -1, 1)) / 2)
 			bottom := int(float32(h-1) * (1 - cleanFloat(lo, -1, 1)) / 2)
-			plotBar(canvas, x, top, x+1, max(top+1, bottom+1))
+			draw.Draw(canvas, image.Rect(x, top, x+1, max(top+1, bottom+1)), ink, image.Point{}, draw.Src)
 		}
 		return canvas
 	})
