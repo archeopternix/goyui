@@ -1,102 +1,12 @@
 package yui
 
 import (
-	"slices"
-
-	"github.com/gogpu/ui/core/checkbox"
-	"github.com/gogpu/ui/core/dropdown"
 	"github.com/gogpu/ui/core/radio"
 	"github.com/gogpu/ui/core/slider"
 	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
-	"github.com/gogpu/ui/state"
 	"github.com/gogpu/ui/widget"
 )
-
-// CheckboxOptions supplies optional checkbox state and callbacks.
-type CheckboxOptions struct {
-	Disabled, Indeterminate bool
-	EnabledWhen             state.ReadonlySignal[bool]
-	OnChange                func(bool)
-}
-
-// CheckboxWith creates a checkbox with explicit interaction options.
-func CheckboxWith(label string, checked Value[bool], config CheckboxOptions) Component {
-	return nativeFactory(func(p painters) widget.Widget {
-		options := []checkbox.Option{checkbox.Label(label), checkbox.CheckedSignal(checked),
-			checkbox.Disabled(config.Disabled), checkbox.Indeterminate(config.Indeterminate),
-			checkbox.OnToggle(config.OnChange), checkbox.PainterOpt(controlPainter{p})}
-		if !config.Disabled && config.EnabledWhen != nil {
-			options = append(options, checkbox.DisabledReadonlySignal(invertedBool{config.EnabledWhen}))
-		}
-		return checkbox.New(options...)
-	})
-}
-
-// DropdownWith creates a dropdown with an accessible hint and change callback.
-func DropdownWith(placeholder, hint string, items []string, selected Value[int], onChange func(int, string)) Component {
-	items = slices.Clone(items)
-	return nativeFactory(func(p painters) widget.Widget {
-		options := []dropdown.Option{dropdown.Items(items...), dropdown.Placeholder(placeholder), dropdown.A11yHint(hint),
-			dropdown.PainterOpt(controlPainter{p})}
-		if selected == nil {
-			options = append(options, dropdown.OnChange(onChange))
-		} else {
-			options = append(options, dropdown.Selected(selected.Get()), dropdown.OnChange(func(index int, value string) {
-				selected.Set(index)
-				if onChange != nil {
-					onChange(index, value)
-				}
-			}))
-		}
-		return &appearanceDropdown{Widget: dropdown.New(options...), selected: selected, appearance: AppearanceContext{p}}
-	})
-}
-
-// The pinned widget invalidates on external signal changes but only copies the
-// signal's value at construction. Keep its selected index current while mounted.
-type appearanceDropdown struct {
-	*dropdown.Widget
-	selected   ReadonlyValue[int]
-	appearance AppearanceContext
-}
-
-func (d *appearanceDropdown) Mount(ctx widget.Context) {
-	d.Widget.Mount(ctx)
-	if scheduler := ctx.Scheduler(); d.selected != nil && scheduler != nil {
-		d.AddBinding(state.BindToScheduler(d.selected, d, scheduler))
-	}
-}
-
-func (d *appearanceDropdown) Layout(ctx widget.Context, limits geometry.Constraints) geometry.Size {
-	if style := d.appearance.Snapshot(); style.Profile == Windows11 {
-		limits = limits.TightenHeight(style.ControlHeight)
-	}
-	return d.Widget.Layout(ctx, limits)
-}
-
-func (d *appearanceDropdown) Draw(ctx widget.Context, canvas widget.Canvas) {
-	d.syncSelection()
-	d.Widget.Draw(ctx, canvas)
-}
-
-func (d *appearanceDropdown) Event(ctx widget.Context, e event.Event) bool {
-	d.syncSelection()
-	return d.Widget.Event(dropdownFocusContext{ctx, d}, e)
-}
-
-func (d *appearanceDropdown) syncSelection() {
-	if d.selected != nil {
-		d.SetSelectedIndex(d.selected.Get())
-	}
-}
-
-type dropdownFocusContext struct {
-	widget.Context
-	dropdown *appearanceDropdown
-}
-
-func (c dropdownFocusContext) RequestFocus(widget.Widget) { c.Context.RequestFocus(c.dropdown) }
 
 // RadioOption defines a stable ID and visible label in a radio group.
 type RadioOption struct{ ID, Label string }

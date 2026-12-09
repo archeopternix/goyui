@@ -28,7 +28,7 @@ Use `Row`, `Column`, and `Grid` to compose controls. Create and update widgets o
 
 Use `TextArea("Notes", notes)` for an editable multiline string binding or `ReadOnlyTextArea("Notes", notes.AsReadonly())` for a selectable, copyable preview.
 
-[GoYUI Studio](examples/showcase/README.md) demonstrates native controls, data views, file and job workflows, and GPU rendering through the public GoYUI API. The [backend feasibility report](docs/backend-capabilities.md) records the verified GoGPU capabilities on Windows.
+GoYUI Studio demonstrates controls, data views, file and job workflows, and GPU rendering through the public API. [Studio guide](examples/showcase/README.md)
 
 Build Studio on Windows from the repository root with Go and Git installed.
 
@@ -52,7 +52,7 @@ yui.Window("Example").Appearance(yui.AppearanceOptions{
 
 `System` resolves to the Windows 11 profile on Windows and Fluent on other platforms. `Windows11` selects the Windows profile explicitly. Set `Mode` to `LightMode`, `DarkMode`, or `SystemMode`, and set `Accent` to an RGB hex value or enable `SystemAccent`. On Windows, system preferences refresh on supported registry changes and when the window regains focus. An explicit `Window.Theme` overrides the appearance profile. `App.UseAppearance` changes the mounted window on the UI thread, preserving widget instances and bindings. Standard, compact, and comfortable density affect Windows 11 buttons, fields, dropdown triggers, and panels.
 
-Existing `Theme`, `WithTheme`, and `UseTheme` calls continue to support Fluent, Material, Cupertino, and DevTools. Window chrome and native pickers come from the OS. GoGPU paints the controls. The [backend report](docs/backend-capabilities.md) lists profile coverage and fallbacks.
+`Theme`, `WithTheme`, and `UseTheme` select Fluent, Material, Cupertino, or DevTools. Window chrome and native pickers come from the OS. GoGPU paints the controls. [Profile coverage and fallbacks](docs/backend-capabilities.md)
 
 ## File-job example
 
@@ -62,7 +62,7 @@ On Windows, run the example from the repository root with the close-veto patch:
 go run ./internal/cmd/gogpu-patch run ./examples/filejob
 ```
 
-Choose a text or Markdown file and an output directory. You can also drop the input on the window. Simulate validates the inputs and logs the plan. Start runs a mock job. Try Cancel, inject a failure at item 20, or request a window close during a run. Close again after cancellation completes. The log shows the five latest entries and supports paging, live tail, copying the displayed page, and whole-log copy up to 4 MiB. The example creates a temporary log and removes it on exit.
+Choose a text or Markdown file and an output directory. You can also drop the input on the window. Simulate validates the inputs and logs the work it would perform. Start runs a mock job. Try Cancel, inject a failure at item 20, or request a window close during a run. Close again after cancellation completes. The log shows the five latest entries and supports paging, live tail, copying the displayed page, and whole-log copy up to 4 MiB. The example creates a temporary log and removes it on exit.
 
 Applications can build this workflow with `FilePicker`, `DirectoryPicker`, `NewJob`, `JobActions`, `JobProgress`, and `LogViewer`. Native picker calls are enabled on Windows and macOS. The example uses simulated work and leaves the chosen output directory untouched.
 
@@ -81,13 +81,13 @@ go run ./examples/extensions -describe example.counter-panel
 
 Import `github.com/archeopternix/goyui/business` for business widgets and `github.com/archeopternix/goyui/media` for media widgets. `yui.RegisterBuiltins` includes both groups in the catalog. Use `business.Register` or `media.Register` when registering a group separately.
 
-Use `yui.IntegerField` in place of `business.IntegerField`. The catalog ID stays `integerfield`. Lookup and playback take the app as the first argument, for example `business.LookupField(app, ctx, ...)` and `media.VideoPlayer(app, ctx, ...)`.
+Use `yui.IntegerField` for bounded integers. Pass the application and a context to lookup and playback components such as `business.LookupField` and `media.VideoPlayer`.
 
 `DecimalField` and `CurrencyField` use exact decimal values with a dot or comma separator. `PercentageField` uses percentage points. Date fields use calendar dates without time zones. Keep password values out of application logs.
 
 Use `DecodeImage`, `ImageHistogram`, `AdjustImage`, and `ReadWaveform` with explicit resource limits. `AudioPlayer` and `VideoPlayer` take a host-provided `MediaTransport` for decoding and output. GoYUI provides transport controls and video frame rendering.
 
-The [core](doc.go), [business](business/doc.go), [media](media/doc.go), and [Studio example](examples/showcase/doc.go) document the implemented contracts beside the code.
+See the package documentation for composition, state, and widget usage. [GoYUI](doc.go) · [Business](business/doc.go) · [Media](media/doc.go)
 
 ## Widget list
 
@@ -197,11 +197,3 @@ Core widgets link to usage in the repository. Business and Media widgets link to
 - [Tabs (TabView)](examples/showcase/demo_navigation.go#L48)
 - [Toolbar](examples/showcase/demo_navigation.go#L72)
 - [Tree (TreeView)](examples/showcase/demo_data.go#L244)
-
-## Native verification
-
-The base workflow was exercised on Windows amd64 with Go 1.27.3, patched GoGPU v0.54.1, GoGPU/UI v0.1.55, and Vulkan. File Job opened the native file and folder dialogs, accepted a native file-drop message, rejected an unsupported extension, simulated a run, recovered from an injected failure, cancelled through its Cancel button and native close guard, and removed its temporary log on exit.
-
-The Windows checks also covered picker cancellation, Unicode editing and programmatic reset, exact clipboard text across CRLF and UTF-8 page boundaries, the 4 MiB whole-log copy limit, log truncation, subscription disposal on root replacement, and native extension mounting and unmounting. CGO-disabled builds passed for Windows amd64, Linux amd64, and macOS arm64. Linux and macOS GUI behavior, Explorer drag gestures, high-DPI interactions, and screen-reader announcements remain unverified.
-
-The optional inventory was exercised on Windows with validated form submission, password masking, lookup, a Kanban drop, calendar navigation, typed table edits, image cropping, waveform rendering, and playback controls using a sample transport.

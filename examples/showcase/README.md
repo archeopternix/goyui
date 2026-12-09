@@ -1,8 +1,6 @@
 # GoYUI Studio
 
-Studio includes twelve native pages. Search filters the navigation tree and the Overview catalog. The inspector follows the active demo and moves into a tab on narrow windows. The Go tab shows and copies the corresponding source from this package.
-
-The [showcase command](doc.go) contains Studio's demos and embedded assets. Studio uses public GoYUI packages for native widgets, themes, layout, and platform services.
+Studio is the native reference application for exploring the GoYUI widget catalog. Its twelve interactive demos use the public GoYUI API and pair a live preview with Go source and API documentation. [Showcase command](doc.go)
 
 ## Build and run
 
@@ -22,36 +20,46 @@ Get-Process goyui-studio | Select-Object Id, MainWindowTitle
 powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/capture-showcase.ps1 -ProcessId 1234 -OutputPath ./dist/studio-light.png
 ```
 
-## Coverage
+## Using Studio
 
-The Overview derives coverage from the demo and shell declarations. The catalog contains 51 demonstrations across the 52 IDs in the v1.5 inventory. TitleBar remains planned because Studio's current GoYUI runtime has a single UI window surface. YAML and JSON previews and schema export depend on optional declarative tooling.
+- Search by demo or widget using the toolbar. Search filters the navigation tree and the Overview catalog. **Widgets → Catalog** returns to Overview.
+- **Preview** hosts the active demo, **Go** shows its embedded source with a **Copy Go source** action, and **Documentation** shows the relevant registry references. Drag the pane dividers to resize navigation and the inspector. At widths below 1050 logical pixels, the inspector moves into an **Inspector** tab.
+- Use Tab and Shift+Tab to move through focusable controls. Controls provide visible focus indicators and accessible labels.
+- The profile selector starts on Windows 11 and also offers System, Fluent, Material, Cupertino, and DevTools. In **Input controls**, choose System, Light, or Dark mode, an accent, or a Windows 11 density. Appearance changes update the mounted controls and preserve the active demo and its bound values and selection. Use **Reset demo** in the toolbar or File menu to restore the active demo’s defaults. [Studio shell source](studio.go)
 
-The Documentation tab reads descriptions, Fluent examples, properties, events, and limitations from the native widget registry. Overview documentation also includes the shell. LogPreview links to LogViewer. Widget registry provides a searchable table and category tree with native Markdown documentation, indented lists, scrollable code blocks, and inert external links. GoYUI's default registration supplies the core, Business, and Media descriptors.
+### Event monitor
 
-Input controls includes editable and read-only multiline notes, validation, mixed selection, long English and German labels, and buttons with neutral, primary, outlined, text, tonal, destructive, and disabled states. Edit or paste several lines and use Reset to restore the initial text.
+Open the monitor with **Events** in the toolbar or **View → Toggle event monitor**. It retains the latest 1,000 records, newest first, and refreshes the display at most ten times per second. Each visible row shows a timestamp, sequence number, severity, demo, widget ID, action, and payload.
 
-Data explorer uses 10,000 synthetic products and shares selection by ID across a virtual list, grid, tree, and sortable table. Click to select one product, use Ctrl+click or Ctrl+Space to toggle a product, and use Shift+click or Shift+Space to extend a range. Arrow keys move the focus cursor. File explorer previews embedded fixtures and lets users explicitly pick or drop a text or Markdown file and select an output directory. Cancel preserves the previous path. Selection events show basenames in the monitor.
+- Filter by widget ID or by Info, Warning, or Error severity.
+- **Pause** freezes display updates while recording continues. **Resume** displays the latest matching records.
+- Select a row and choose **Copy selected** to copy that record. **Clear** empties the retained history.
 
-Navigation demonstrates tabs, split panes, collapsible sections, command menus, a vertical stripe, and docking. In Dialogs and feedback, modal dialogs stay open when the backdrop is clicked and close through their actions or Escape. Notifications use the active profile's severity colors. The page also includes an anchored popover and a three-item toast queue. Charts uses a bounded synthetic series with sampling controls and can pause when leaving the page.
+Demos use embedded fixtures and synthetic data. File and directory access in the File explorer demo starts with a picker selection or a file drop. Selection events record basenames, and the sample-name change event records a character count. [Monitor source](events.go)
 
-Forms and settings includes a sample settings form and a three-step wizard with validation. Graphics and rendering compares cached and uncached subtrees, then draws a GPU triangle with animate, pause and resize controls. The page reports when the renderer cannot provide a GPU texture.
+## Demonstrations
 
-The profile selector starts on Windows 11 and also offers System, Fluent, Material, Cupertino, and DevTools. Use the Input controls page to select system, light, or dark mode and change the accent or Windows 11 density. Appearance changes update the mounted controls. Resize the window to exercise Studio's narrow layout.
+| Page | What you can do |
+|---|---|
+| Overview | Browse the widget cards, search, and choose a category. The visible cards follow both filters and show each inventory entry’s coverage status. [Source](catalog.go) |
+| Input controls | Edit and submit the sample name to see validation. Toggle the checkbox, select a radio option or format, and adjust the slider. Edit multiline notes and check that the read-only preview follows them. **Reset demo** restores the sample values. The gallery includes mixed selection, disabled controls, button variants, and long English and German labels. [Source](demo_input.go) |
+| Layout playground | In the inspector, adjust padding, gap, grid columns, flex growth, alignment, and wrapping. **Apply layout** updates the preview for valid values. Resize and scroll the preview, and activate the stacked card to increment its badge. [Source](demo_layout.go) |
+| Data explorer | Search 10,000 synthetic products, sort table columns, and select products across the virtual list, grid, tree, and table. Selection follows product IDs across views. Ctrl+click or Ctrl+Space toggles selection, Shift+click or Shift+Space extends a range, and arrow keys move the focus cursor. **Activate selected** reports the current selection. [Source](demo_data.go) |
+| Navigation | Switch tabs, resize the split, expand or collapse Details, choose a stripe item, and run menu and toolbar commands. **Dock left**, **Dock right**, and **Undock** change where the tools panel appears. [Source](demo_navigation.go) |
+| Dialogs and feedback | Open an alert, accept or cancel a confirmation, and open and dismiss the anchored popover. Use a modal’s actions or Escape to close it. Clicking its backdrop leaves it open. Acknowledge or dismiss a notification and exercise the three-item toast queue. [Source](demo_feedback.go) |
+| Charts and progress | Start the synthetic feed, change its sampling rate, and pause it. The chart keeps up to 60 samples and the indicators show progress or activity. **Reset** clears the samples. Leaving the page pauses the feed. [Source](demo_charts.go) |
+| File explorer | Browse embedded fixtures and inspect their previews. Pick or drop a text or Markdown file and choose an output directory. Cancelling either picker preserves the prior selection. [Source](demo_files.go) |
+| Background jobs | **Simulate** validates options and logs the work it would perform. **Start**, **Cancel**, and **Retry** exercise the job with 50 synthetic items by default at 60 ms each and an optional failure at item 20. Browse bounded log pages, use live tail, and copy a page or the whole log up to 4 MiB. On Windows, closing during a job requests cancellation and keeps Studio open for a second close. Studio removes its temporary log on exit. [Source](demo_jobs.go) |
+| Forms and settings | Apply or reset validated settings. Go through the three-step wizard, correct invalid entries before advancing, and finish or cancel it. [Source](demo_settings.go) |
+| Graphics and rendering | Compare cached and uncached drawing, then animate, pause, or resize the GPU triangle. Studio reports when the renderer cannot supply a GPU texture. [Source](demo_graphics.go) |
+| Widget registry | Search by descriptor ID, name, or category. Select a result in the table or category tree to read its Fluent example, properties, bindings, events, and platform limits. Markdown references support indented lists and scrollable code blocks. External links are inert. [Source](demo_registry.go) |
 
-The job works on synthetic items, defaults to 50 at 60 ms each, and can fail at item 20. Simulate validates options and writes the plan to the temporary log. The file-backed viewer supports bounded paging, live tail, page copy, and whole-log copy up to 4 MiB. Studio removes the log when it exits. The Windows close guard requests cancellation and keeps the window open until the user closes it again.
+## Coverage and availability
 
-## Verification
+**Overview** shows which inventory entries appear in the interactive demos or the Studio shell. It covers 51 of the 52 inventory entries. The remaining entry is TitleBar. Studio uses standard OS window decorations. [Coverage declarations](catalog.go)
 
-On 2026-12-09, the patched Windows amd64 build ran on Vulkan at 96 DPI. Captures covered the previous Studio baseline, Windows 11 light and dark, standard and compact density, and the 954-pixel narrow layout. A typed field value survived the light/dark and density switches. A background job continued through a light/dark switch, cancelled through Studio, and exercised close veto in a separate run. Both native pickers returned after cancellation. A Windows path-unavailable prompt appeared in one directory-picker run and was dismissed before cancelling. The Studio capture command saved a PNG and reported its dimensions and DPI.
+**Widget registry** browses 83 native descriptors across Core, Business, and Media. The **Documentation** tab draws definitions from those same descriptors and includes shell references on Overview. **LogPreview** is a Studio inventory alias for the five latest entries shown by a closed LogViewer. Its API reference uses the `logviewer` descriptor. Use `go run ./examples/extensions -catalog` from the repository root to inspect a catalog export. The extensions command also registers its own example descriptors. [Native catalog usage](../../README.md#widget-extensions)
 
-CGO-disabled builds passed for Windows amd64, Linux amd64, and macOS arm64. `go vet` and `go mod verify` passed. The [appearance backlog](../../docs/codex-native-look-and-feel-modernization.md) tracks the remaining DPI, contrast, keyboard, accessibility, and backend checks.
-
-On 2026-12-06, all twelve pages opened in the native Windows amd64 build with Go 1.27.3, patched GoGPU v0.54.1, GoGPU/UI v0.1.55, and Vulkan. GUI checks covered shared data selection, table sorting, grid rendering, an empty filter, docking, dialog cancellation and confirmation, popover dismissal, toast expiry, chart sampling, wizard validation and completion, registry filtering, and GPU animation, pause, resize and repaint invalidation.
-
-The CGO-disabled build, `go vet ./...`, `go test ./...` and `go mod verify` passed. Linux amd64 and macOS arm64 cross-builds passed. GUI behavior on those platforms and screen-reader announcements remain unverified. The Navigation demo supports keyboard activation through focused controls. Dedicated command shortcuts remain open.
-
-On 2026-12-05, the public API migration was exercised on Windows amd64 with the same pinned backend and toolchain. Checks covered page navigation, Unicode notes and reset, theme switching with retained values, toolbar commands, both splitters, the narrow inspector, exact source clipboard contents, event display, file drop delivery, and job simulation, failure, retry, paging, close veto, and log cleanup.
-
-On 2026-12-04, Studio was exercised on Windows amd64 with Go 1.27.3, patched GoGPU v0.54.1, GoGPU/UI v0.1.55, and Vulkan. The native checks covered catalog search and chips, keyboard navigation, source and documentation tabs, live input and layout validation, independent pane resizing, the stack action and nested scrolling, theme changes and reset, the narrow inspector, event pause, simulation, success, injected failure, retry, log paging, and cancellation and log cleanup on close. The build, `go vet ./...`, and `go mod verify` passed. CGO-disabled cross-builds passed for Linux amd64 and macOS arm64. GUI behavior on those platforms, screen-reader announcements, and clipboard contents were unverified.
+Studio provides Go source and native widget references. The **YAML** and **JSON** tabs are disabled, and Studio has no schema export command. Native file and directory pickers are available on Windows and macOS. [Backend capabilities](../../docs/backend-capabilities.md)
 
 The embedded [Overview artwork](assets/overview.png) was generated with the built-in ImageGen tool. The prompt was “Use case: product-mockup. Asset type: embedded wide artwork for the Overview of a native desktop widget studio. Create an original macro studio photograph of a few geometric objects milled from translucent teal glass and brushed steel, arranged on a deep ink-blue work surface with fine shadow detail. Wide editorial framing, spare composition, crisp softly diffused light, calm and precise. No text, numbers, logos, mock interface, people, or watermarks.”

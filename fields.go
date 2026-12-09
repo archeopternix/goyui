@@ -1,155 +1,21 @@
 package yui
 
 import (
-	"context"
 	"errors"
+	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 
-	"github.com/gogpu/ui/core/button"
+	"github.com/gogpu/ui/core/checkbox"
+	"github.com/gogpu/ui/core/dropdown"
 	"github.com/gogpu/ui/core/textfield"
+	"github.com/gogpu/ui/event"
 	"github.com/gogpu/ui/geometry"
 	"github.com/gogpu/ui/primitives"
 	"github.com/gogpu/ui/state"
 	"github.com/gogpu/ui/widget"
 )
-
-// ButtonBuilder configures a native button.
-type ButtonBuilder struct {
-	id   string
-	spec buttonSpec
-}
-
-type buttonSpec struct {
-	text        string
-	variant     button.Variant
-	disabled    bool
-	enabledWhen state.ReadonlySignal[bool]
-	onClick     func()
-	textValue   state.ReadonlySignal[string]
-	small       bool
-	explicit    bool
-	destructive bool
-}
-
-// Button creates a button with the given label.
-func Button(text string) *ButtonBuilder { return &ButtonBuilder{spec: buttonSpec{text: text}} }
-
-// ID sets the button's unique ID within the window.
-func (b *ButtonBuilder) ID(id string) *ButtonBuilder {
-	b.id = id
-	return b
-}
-
-// Primary gives the button a filled appearance.
-func (b *ButtonBuilder) Primary() *ButtonBuilder {
-	b.spec.variant = button.Filled
-	b.spec.explicit, b.spec.destructive = true, false
-	return b
-}
-
-// Destructive gives a potentially destructive action the profile's error color.
-func (b *ButtonBuilder) Destructive() *ButtonBuilder {
-	b.spec.variant = button.Filled
-	b.spec.explicit, b.spec.destructive = true, true
-	return b
-}
-
-// Secondary gives the button an outlined appearance.
-func (b *ButtonBuilder) Secondary() *ButtonBuilder {
-	b.spec.variant = button.Outlined
-	b.spec.explicit, b.spec.destructive = true, false
-	return b
-}
-
-// TextOnly displays the button without a filled or outlined background.
-func (b *ButtonBuilder) TextOnly() *ButtonBuilder {
-	b.spec.variant = button.TextOnly
-	b.spec.explicit, b.spec.destructive = true, false
-	return b
-}
-
-// Tonal gives the button a secondary filled appearance.
-func (b *ButtonBuilder) Tonal() *ButtonBuilder {
-	b.spec.variant = button.Tonal
-	b.spec.explicit, b.spec.destructive = true, false
-	return b
-}
-
-// Small selects the compact control size.
-func (b *ButtonBuilder) Small() *ButtonBuilder {
-	b.spec.small = true
-	return b
-}
-
-// BindText binds the button's display label.
-func (b *ButtonBuilder) BindText(text state.ReadonlySignal[string]) *ButtonBuilder {
-	b.spec.textValue = text
-	return b
-}
-
-// Disabled sets whether the button is always disabled.
-func (b *ButtonBuilder) Disabled(disabled bool) *ButtonBuilder {
-	b.spec.disabled = disabled
-	return b
-}
-
-// EnabledWhen binds the button's enabled state to a value.
-func (b *ButtonBuilder) EnabledWhen(value Value[bool]) *ButtonBuilder {
-	if value == nil {
-		return b.EnabledWhenReadonly(nil)
-	}
-	return b.EnabledWhenReadonly(value.AsReadonly())
-}
-
-// EnabledWhenReadonly binds the button's enabled state to a read-only signal.
-func (b *ButtonBuilder) EnabledWhenReadonly(value state.ReadonlySignal[bool]) *ButtonBuilder {
-	b.spec.enabledWhen = value
-	return b
-}
-
-// OnClick sets the UI-thread callback for mouse and keyboard activation.
-func (b *ButtonBuilder) OnClick(fn func()) *ButtonBuilder {
-	b.spec.onClick = fn
-	return b
-}
-
-// Build snapshots the button configuration.
-func (b *ButtonBuilder) Build() (Node, error) {
-	if b == nil {
-		return Node{}, errors.New("nil button")
-	}
-	return Node{ID: b.id, Spec: b.spec}, nil
-}
-
-func (s buttonSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget {
-	options := []button.Option{
-		button.TextOpt(s.text), button.VariantOpt(s.variant), button.Disabled(s.disabled),
-		button.OnClick(s.onClick), button.PainterOpt(buttonAppearance{controlPainter{p}, s.explicit, s.destructive}),
-	}
-	if !s.disabled && s.enabledWhen != nil {
-		options = append(options, button.DisabledReadonlySignal(invertedBool{s.enabledWhen}))
-	}
-	if s.small {
-		options = append(options, button.SizeOpt(button.Small))
-	}
-	if s.textValue != nil {
-		options = append(options, button.TextReadonlySignal(s.textValue))
-	}
-	return button.New(options...)
-}
-
-// Invert on subscription so the binding is released by the button's lifecycle.
-type invertedBool struct{ state.ReadonlySignal[bool] }
-
-func (s invertedBool) Get() bool { return !s.ReadonlySignal.Get() }
-
-func (s invertedBool) Subscribe(ctx context.Context, fn func(bool)) state.Unsubscribe {
-	return s.ReadonlySignal.Subscribe(ctx, func(enabled bool) { fn(!enabled) })
-}
-
-func (s invertedBool) SubscribeForever(fn func(bool)) state.Unsubscribe {
-	return s.Subscribe(context.Background(), fn)
-}
 
 // TextFieldBuilder configures a single-line text field.
 type TextFieldBuilder struct {
@@ -395,3 +261,161 @@ func (f *appearanceField) Layout(ctx widget.Context, limits geometry.Constraints
 	f.SetBounds(geometry.FromPointSize(f.Bounds().Min, size))
 	return size
 }
+
+// IntegerField edits a signed integer within the inclusive range.
+func IntegerField(label string, value Value[int], minimum, maximum int, onChange func(int)) *TextFieldBuilder {
+	return TypedTextField(label, value, strconv.Itoa, func(text string) (int, error) {
+		number, err := strconv.Atoi(strings.TrimSpace(text))
+		if err != nil {
+			return 0, errors.New("enter a whole number")
+		}
+		if number < minimum || number > maximum {
+			return 0, fmt.Errorf("enter a value from %d to %d", minimum, maximum)
+		}
+		return number, nil
+	}, onChange)
+}
+
+// TypedTextField binds valid parsed edits to a value and retains invalid text as a draft.
+func TypedTextField[T comparable](label string, value Value[T], format func(T) string, parse func(string) (T, error), onChange func(T)) *TextFieldBuilder {
+	draft := NewValue(format(value.Get()))
+	field := TextField(label).Bind(draft)
+	field.spec.validateInput = func(text string) string {
+		if _, err := parse(text); err != nil {
+			return err.Error()
+		}
+		return ""
+	}
+	var editing bool
+	field.spec.applyValue = func(text string) {
+		next, err := parse(text)
+		if err != nil || next == value.Get() {
+			return
+		}
+		editing = true
+		value.Set(next)
+		editing = false
+		if onChange != nil {
+			onChange(next)
+		}
+	}
+	field.spec.watch = func() widget.Unbinder {
+		draft.Set(format(value.Get()))
+		return unsubscribeBinding(value.SubscribeForever(func(next T) {
+			if !editing {
+				draft.Set(format(next))
+			}
+		}))
+	}
+	return field
+}
+
+// Label displays static text.
+func Label(text string) Component {
+	return Text(text)
+}
+
+// BoundLabel displays the current value of a text signal.
+func BoundLabel(text state.ReadonlySignal[string]) Component {
+	if text == nil {
+		return Text("")
+	}
+	return TextFunc(text.Get, Observe(text))
+}
+
+// Checkbox displays a labeled toggle with a two-way binding.
+func Checkbox(label string, checked Value[bool]) Component {
+	return nativeFactory(func(p painters) widget.Widget {
+		return checkbox.New(checkbox.Label(label), checkbox.CheckedSignal(checked), checkbox.PainterOpt(controlPainter{p}))
+	})
+}
+
+// CheckboxOptions supplies optional checkbox state and callbacks.
+type CheckboxOptions struct {
+	Disabled, Indeterminate bool
+	EnabledWhen             state.ReadonlySignal[bool]
+	OnChange                func(bool)
+}
+
+// CheckboxWith creates a checkbox with explicit interaction options.
+func CheckboxWith(label string, checked Value[bool], config CheckboxOptions) Component {
+	return nativeFactory(func(p painters) widget.Widget {
+		options := []checkbox.Option{checkbox.Label(label), checkbox.CheckedSignal(checked),
+			checkbox.Disabled(config.Disabled), checkbox.Indeterminate(config.Indeterminate),
+			checkbox.OnToggle(config.OnChange), checkbox.PainterOpt(controlPainter{p})}
+		if !config.Disabled && config.EnabledWhen != nil {
+			options = append(options, checkbox.DisabledReadonlySignal(invertedBool{config.EnabledWhen}))
+		}
+		return checkbox.New(options...)
+	})
+}
+
+// Dropdown binds a selection index to a fixed set of item labels.
+func Dropdown(placeholder string, items []string, selected Value[int]) Component {
+	return DropdownWith(placeholder, "", items, selected, nil)
+}
+
+// DropdownWith creates a dropdown with an accessible hint and change callback.
+func DropdownWith(placeholder, hint string, items []string, selected Value[int], onChange func(int, string)) Component {
+	items = slices.Clone(items)
+	return nativeFactory(func(p painters) widget.Widget {
+		options := []dropdown.Option{dropdown.Items(items...), dropdown.Placeholder(placeholder), dropdown.A11yHint(hint),
+			dropdown.PainterOpt(controlPainter{p})}
+		if selected == nil {
+			options = append(options, dropdown.OnChange(onChange))
+		} else {
+			options = append(options, dropdown.Selected(selected.Get()), dropdown.OnChange(func(index int, value string) {
+				selected.Set(index)
+				if onChange != nil {
+					onChange(index, value)
+				}
+			}))
+		}
+		return &appearanceDropdown{Widget: dropdown.New(options...), selected: selected, appearance: AppearanceContext{p}}
+	})
+}
+
+// The pinned widget invalidates on external signal changes but only copies the
+// signal's value at construction. Keep its selected index current while mounted.
+type appearanceDropdown struct {
+	*dropdown.Widget
+	selected   ReadonlyValue[int]
+	appearance AppearanceContext
+}
+
+func (d *appearanceDropdown) Mount(ctx widget.Context) {
+	d.Widget.Mount(ctx)
+	if scheduler := ctx.Scheduler(); d.selected != nil && scheduler != nil {
+		d.AddBinding(state.BindToScheduler(d.selected, d, scheduler))
+	}
+}
+
+func (d *appearanceDropdown) Layout(ctx widget.Context, limits geometry.Constraints) geometry.Size {
+	if style := d.appearance.Snapshot(); style.Profile == Windows11 {
+		limits = limits.TightenHeight(style.ControlHeight)
+	}
+	return d.Widget.Layout(ctx, limits)
+}
+
+func (d *appearanceDropdown) Draw(ctx widget.Context, canvas widget.Canvas) {
+	d.syncSelection()
+	d.Widget.Draw(ctx, canvas)
+}
+
+func (d *appearanceDropdown) Event(ctx widget.Context, e event.Event) bool {
+	d.syncSelection()
+	return d.Widget.Event(dropdownFocusContext{ctx, d}, e)
+}
+
+func (d *appearanceDropdown) syncSelection() {
+	if d.selected != nil {
+		d.SetSelectedIndex(d.selected.Get())
+	}
+}
+
+type dropdownFocusContext struct {
+	widget.Context
+	dropdown *appearanceDropdown
+}
+
+func (c dropdownFocusContext) RequestFocus(widget.Widget) { c.Context.RequestFocus(c.dropdown) }
