@@ -125,6 +125,12 @@ func (p buttonAppearance) PaintButton(canvas widget.Canvas, state button.PaintSt
 	if style.tokens.Profile == Windows11 && !p.explicit {
 		state.Variant = button.Outlined
 	}
+	colors := style.tokens.Colors
+	if state.Variant == button.Filled && colors.Primary != (ColorPair{}) || state.Variant == button.Outlined && colors.Secondary != (ColorPair{}) {
+		view := actionView{controlPainter: p.controlPainter, destructive: p.destructive, size: state.Size}
+		view.PaintButton(canvas, state)
+		return
+	}
 	p.paintButton(canvas, state, p.destructive)
 }
 
@@ -151,14 +157,19 @@ func (p controlPainter) PaintProgress(canvas widget.Canvas, state progress.Paint
 func (p controlPainter) PaintProgressBar(canvas widget.Canvas, state progressbar.PaintState) {
 	style := p.current()
 	tokens := style.tokens
-	if tokens.Profile == Material {
+	if tokens.Profile == Material && tokens.Metrics.ProgressHeight == 0 && tokens.Metrics.ProgressRadius == 0 && tokens.Colors.ProgressTrack.A == 0 {
 		material3.ProgressBarPainter{Theme: style.material}.PaintProgressBar(canvas, state)
 		return
 	}
 	if tokens.Profile == Windows11 {
-		state.BarHeight, state.Radius = 4, 2
+		if tokens.Metrics.ProgressHeight == 0 {
+			state.BarHeight = 4
+		}
+		if tokens.Metrics.ProgressRadius == 0 {
+			state.Radius = 2
+		}
 	}
-	state.ColorScheme = progressbar.ProgressBarColorScheme{Bar: tokens.Accent, Track: tokens.Outline,
+	state.ColorScheme = progressbar.ProgressBarColorScheme{Bar: tokens.Accent, Track: orColor(tokens.Colors.ProgressTrack, tokens.Outline),
 		Label: tokens.Text, DisabledBar: tokens.MutedText, DisabledTrack: tokens.Divider}
 	progressbar.DefaultPainter{}.PaintProgressBar(canvas, state)
 }

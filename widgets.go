@@ -32,8 +32,15 @@ func ProgressBar(value state.ReadonlySignal[float64]) Component {
 // ProgressBarWithLabel controls whether the bar displays its own percentage.
 func ProgressBarWithLabel(value state.ReadonlySignal[float64], showLabel bool) Component {
 	return nativeFactory(func(p painters) widget.Widget {
-		return progressbar.New(progressbar.ValueReadonlySignal(value), progressbar.ShowLabel(showLabel),
-			progressbar.PainterOpt(controlPainter{p}))
+		opts := []progressbar.Option{progressbar.ValueReadonlySignal(value), progressbar.ShowLabel(showLabel), progressbar.PainterOpt(controlPainter{p})}
+		m := p.current().tokens.Metrics
+		if m.ProgressHeight > 0 {
+			opts = append(opts, progressbar.Height(m.ProgressHeight))
+		}
+		if m.ProgressRadius > 0 {
+			opts = append(opts, progressbar.Radius(m.ProgressRadius))
+		}
+		return progressbar.New(opts...)
 	})
 }
 

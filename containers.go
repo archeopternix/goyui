@@ -1,6 +1,7 @@
 package yui
 
 import (
+	"math"
 	"slices"
 
 	"github.com/gogpu/ui/core/scrollview"
@@ -58,6 +59,9 @@ type BoxStyle struct {
 	Align              Alignment
 	Surface            Surface
 	Border             bool
+	Dashed             bool
+	BorderWidth        float32
+	BorderColor        Color
 }
 
 // Box groups components in a themed surface with optional sizing and padding.
@@ -75,21 +79,64 @@ func Box(style BoxStyle, children ...Component) Component {
 		if style.Height > 0 {
 			b.Height(float32(style.Height))
 		}
-		if style.Surface == Transparent && !style.Border {
+		if style.Surface == Transparent && !style.Border && !style.Dashed {
 			return b
 		}
-		return newThemedBox(b, p, func(box *primitives.BoxWidget, tokens AppearanceSnapshot) {
+		frame := newThemedBox(b, p, func(box *primitives.BoxWidget, tokens AppearanceSnapshot) {
 			switch style.Surface {
 			case Raised:
 				box.Background(tokens.Surface)
 			case AccentTint:
-				box.Background(tokens.Accent.WithAlpha(.12))
+				box.Background(orColor(tokens.Colors.Tint, tokens.Accent.WithAlpha(.12)))
 			}
-			if style.Border {
-				box.BorderStyle(1, tokens.Divider)
+			if style.Border && !style.Dashed {
+				box.BorderStyle(max(1, style.BorderWidth), style.borderColor(tokens))
 			}
 		})
+		if style.Dashed {
+			return &dashedBox{frame, style}
+		}
+		return frame
 	}}
+}
+
+func (s BoxStyle) borderColor(t AppearanceSnapshot) Color {
+	if t.HighContrast {
+		return t.Text
+	}
+	fallback := t.Divider
+	if s.Surface == AccentTint {
+		fallback = orColor(t.Colors.TintBorder, t.Accent)
+	}
+	return orColor(s.BorderColor, fallback)
+}
+
+type dashedBox struct {
+	*themedBox
+	style BoxStyle
+}
+
+func (b *dashedBox) Draw(ctx widget.Context, c widget.Canvas) {
+	b.themedBox.Draw(ctx, c)
+	width := max(1, b.style.BorderWidth)
+	r := b.Bounds().Expand(-width / 2)
+	radius := min(float32(b.style.Radius), r.Width()/2, r.Height()/2)
+	ink := b.style.borderColor(b.appearance.Snapshot())
+	for _, y := range []float32{r.Min.Y, r.Max.Y} {
+		for x := r.Min.X + radius; x < r.Max.X-radius; x += 10 {
+			c.DrawLine(geometry.Pt(x, y), geometry.Pt(min(x+6, r.Max.X-radius), y), ink, width)
+		}
+	}
+	for _, x := range []float32{r.Min.X, r.Max.X} {
+		for y := r.Min.Y + radius; y < r.Max.Y-radius; y += 10 {
+			c.DrawLine(geometry.Pt(x, y), geometry.Pt(x, min(y+6, r.Max.Y-radius)), ink, width)
+		}
+	}
+	if radius > 0 {
+		for j, p := range []geometry.Point{geometry.Pt(r.Max.X-radius, r.Max.Y-radius), geometry.Pt(r.Min.X+radius, r.Max.Y-radius), geometry.Pt(r.Min.X+radius, r.Min.Y+radius), geometry.Pt(r.Max.X-radius, r.Min.Y+radius)} {
+			c.StrokeArc(p, radius, float64(j)*math.Pi/2, math.Pi/2, ink, width)
+		}
+	}
 }
 
 // Outline frames a component with a theme-aware border and a small inset.

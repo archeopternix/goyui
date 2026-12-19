@@ -41,6 +41,7 @@ type AppearanceOptions struct {
 	Accent       uint32
 	SystemAccent bool
 	Density      Density
+	Styles       StyleOverrides
 }
 
 // AppearanceSnapshot is a read-only copy of the active semantic colors and
@@ -59,6 +60,8 @@ type AppearanceSnapshot struct {
 	ControlRadius, PanelRadius  float32
 	PanelPadding, FieldPadding  float32
 	SansSerif, Monospace        string
+	Colors                      StyleColors
+	Metrics                     StyleMetrics
 }
 
 // AppearanceContext gives an appearance-aware native widget access to the
@@ -94,7 +97,33 @@ func (o AppearanceOptions) resolve(preferences systemPreferences) (painters, err
 	if accent == 0 && (o.SystemAccent || o.Profile == System) {
 		accent = preferences.accent
 	}
-	return resolvePainters(profile, dark, accent, o.Density, preferences)
+	p, err := resolvePainters(profile, dark, accent, o.Density, preferences)
+	if err != nil {
+		return painters{}, err
+	}
+	t := &p.fixed.tokens
+	t.Metrics = o.Styles.Metrics
+	if t.Metrics.BodySize > 0 {
+		t.BodySize = t.Metrics.BodySize
+	}
+	if !preferences.highContrast {
+		c := o.Styles.Light
+		if dark {
+			c = o.Styles.Dark
+		}
+		t.Colors = c
+		t.Text = orColor(c.Text, t.Text)
+		t.MutedText = orColor(c.Muted, t.MutedText)
+		t.Divider = orColor(c.Border, t.Divider)
+		t.FocusRing = orColor(c.Focus, t.FocusRing)
+		t.Accent = orColor(c.Primary.Background, t.Accent)
+		t.OnAccent = orColor(c.Primary.Foreground, t.OnAccent)
+		if c.Background.A > 0 {
+			t.Background = c.Background
+			p.fixed.palette.Colors.Background = c.Background
+		}
+	}
+	return p, nil
 }
 
 func (o AppearanceOptions) readsSystem() bool {

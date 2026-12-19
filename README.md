@@ -54,6 +54,12 @@ yui.Window("Example").Appearance(yui.AppearanceOptions{
 
 `Theme`, `WithTheme`, and `UseTheme` select Fluent, Material, Cupertino, or DevTools. Window chrome and native pickers come from the OS. GoGPU paints the controls. [Profile coverage and fallbacks](docs/backend-capabilities.md)
 
+Use `Window(...).MinSize(width, height)` to constrain resizing, including when a picker has already initialized the window. Set `AppearanceOptions.Styles` for light and dark semantic colors and shared field, text and progress metrics. Transparent colors and zero metrics inherit the profile.
+
+The showcase’s **Dialogs and feedback** example demonstrates `Stepper`, `StatusChip`, `VirtualRows`, dashed boxes, `Text.MiddleEllipsis`, `TextField.TrailingHint` and styled icon buttons. Supply a label even for `ButtonStyle.IconOnly`. Use `FullColor` to preserve the original image colors. Otherwise the icon uses its alpha mask and the current foreground. `BoundStatusChip` observes both text and tone. Passing a nil action keeps chips out of the Tab order.
+
+For a read-only list or scroll view inside a dialog, use `ShowDialogWithOptions` with `DialogOptions{Scrollable: true}`. Wheel and navigation keys scroll the content. Enter and Tab retain their existing dialog behavior.
+
 ## File-job example
 
 On Windows, run the example from the repository root with the close-veto patch:

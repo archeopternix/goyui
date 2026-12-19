@@ -1,6 +1,6 @@
 # GoYUI backend feasibility
 
-The probe in `examples/backend-probe` exercises public upstream APIs directly. The root module pins Go 1.27.3, GoGPU v0.54.1, GoGPU/UI v0.1.55, and gg v0.52.6. The GoGPU and gg versions match the UI release's module requirements. All three are MIT-licensed.
+The probe in `examples/backend-probe` exercises public upstream APIs directly. The root module pins Go 1.27.3, GoGPU v0.56.4, GoGPU/UI v0.1.58 and gg v0.52.12. GoGPU/UI requires GoGPU v0.56.4 and gg v0.52.11. All three are MIT-licensed.
 
 ## Run on Windows
 
@@ -10,13 +10,15 @@ From the repository root in PowerShell:
 go run ./internal/cmd/gogpu-patch run ./examples/backend-probe
 ```
 
-To build an executable, use `build` in place of the second `run`. The command uses Git to apply the [close-veto patch](../patches/gogpu-v0.54.1-windows-close-veto.patch) to a temporary copy of GoGPU v0.54.1. It builds with CGO disabled and a temporary module file. The repository pins and module cache retain the original upstream files.
+To build an executable, use `build` in place of the second `run`. The command uses Git to apply the [close-veto patch](../patches/gogpu-v0.56.4-windows-close-veto.patch) to a temporary copy of GoGPU v0.56.4. It builds with CGO disabled and a temporary module file. The repository pins and module cache retain the original upstream files.
 
 Edit the text, set it from the signal, and switch themes. Try both native pickers, then drop a file on the window. Start the job and let it complete, cancel it, or close the window while it runs. The probe displays only the basename of a selected or dropped path.
 
 ## Windows results
 
-Verified on 2026-12-04 with Go 1.27.3, Windows amd64 and the Vulkan backend on an NVIDIA GeForce RTX 5070 Ti. The CGO-disabled build and `go mod verify` passed. The CGO-disabled dependency listing reported no active Cgo files.
+On 2026-12-19, the patched probe, Studio and the locally linked converter opened on Windows with the NVIDIA GeForce RTX 5070 Ti Vulkan backend and closed normally. The upstream minimum-size and close acceptance and rejection tests passed. After picker initialization, a converter resize request of 350 × 330 was constrained to 560 × 480. Windows applies these limits to the outer window. Live close cancellation during a job and the full DPI and accessibility matrix still need verification on these versions.
+
+The table records the 2026-12-04 baseline with GoGPU v0.54.1, GoGPU/UI v0.1.55 and gg v0.52.6. Verified on 2026-12-04 with Go 1.27.3, Windows amd64 and the Vulkan backend on an NVIDIA GeForce RTX 5070 Ti. The CGO-disabled build and `go mod verify` passed. The CGO-disabled dependency listing reported no active Cgo files.
 
 | Capability | Pinned public API | Observed behavior |
 |---|---|---|
@@ -31,7 +33,7 @@ Verified on 2026-12-04 with Go 1.27.3, Windows amd64 and the Vulkan backend on a
 
 `App.Run` locks the calling goroutine to the OS thread. Call `desktop.Run` from the main goroutine. Window event callbacks and `OnUpdate` run on the window thread. Rendering and the application shutdown callback run on the render thread. The probe calls the native pickers from window callbacks so the Windows COM dialogs run on the window thread. The Linux backend can fall back to external executables, so the probe disables its picker buttons' native calls on Linux.
 
-The unpatched Windows `WM_CLOSE` handler sets `shouldClose` before queuing the close event. The native loop exits when it sees that flag, even when the close callback returns false. The patch clears the flag on veto and keeps accepted closes on GoGPU's existing destruction path. Windows Studio builds that need the close guard use the patched build command until the fix is available in a compatible GoGPU release. [Windows message handler](https://github.com/gogpu/gogpu/blob/v0.54.1/internal/platform/platform_windows.go) · [Native run loop](https://github.com/gogpu/gogpu/blob/v0.54.1/app_run_native.go)
+The unpatched Windows `WM_CLOSE` handler sets `shouldClose` before queuing the close event. The native loop exits when it sees that flag, even when the close callback returns false. The patch clears the flag on veto and keeps accepted closes on GoGPU's existing destruction path. Windows Studio builds that need the close guard use the patched build command until the fix is available in a compatible GoGPU release. [Windows message handler](https://github.com/gogpu/gogpu/blob/v0.56.4/internal/platform/platform_windows.go) · [Native run loop](https://github.com/gogpu/gogpu/blob/v0.56.4/app_run_native.go)
 
 macOS, Linux, alternative Windows renderers, and the full Studio theme matrix remain unverified.
 

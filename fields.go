@@ -25,6 +25,8 @@ type TextFieldBuilder struct {
 
 type textFieldSpec struct {
 	label, placeholder string
+	hint               string
+	style              FieldStyle
 	value              Value[string]
 	onChange, onSubmit func(string)
 	validate           func(string) string
@@ -185,11 +187,31 @@ func (b *TextFieldBuilder) Build() (Node, error) {
 	return Node{ID: b.id, Spec: b.spec}, nil
 }
 
+// FieldStyle sets the field and label metrics in logical pixels.
+type FieldStyle struct {
+	Height, Radius, LabelSize float32
+	BoldLabel                 bool
+}
+
+// Style overrides the window's field style.
+func (b *TextFieldBuilder) Style(style FieldStyle) *TextFieldBuilder { b.spec.style = style; return b }
+
+// TrailingHint reserves space outside the editable value.
+func (b *TextFieldBuilder) TrailingHint(hint string) *TextFieldBuilder { b.spec.hint = hint; return b }
+
 func (s textFieldSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget {
+	style := s.style
+	if style == (FieldStyle{}) {
+		style = p.current().tokens.Metrics.Field
+	}
+	var painter textfield.Painter = controlPainter{p}
+	if style != (FieldStyle{}) || s.hint != "" {
+		painter = &fieldPainter{controlPainter: controlPainter{p}}
+	}
 	var appearanceView *appearanceField
 	options := []textfield.Option{
 		textfield.A11yLabel(s.label), textfield.Placeholder(s.placeholder), textfield.ValueSignal(s.value),
-		textfield.InputTypeOpt(s.inputType), textfield.PainterOpt(controlPainter{p}), textfield.MaxLength(s.maxLength),
+		textfield.InputTypeOpt(s.inputType), textfield.PainterOpt(painter), textfield.MaxLength(s.maxLength),
 	}
 	if s.applyValue != nil || s.onChange != nil || s.validate != nil || s.validateInput != nil {
 		options = append(options, textfield.OnChange(func(text string) {
@@ -222,12 +244,38 @@ func (s textFieldSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget
 		s.focus.target = field
 	}
 	var content widget.Widget = field
-	if p.live != nil || p.current().tokens.Profile == Windows11 {
-		appearanceView = &appearanceField{Pane: Slot(field), field: field, appearance: AppearanceContext{p}}
+	if s.hint != "" {
+		hint := primitives.Text(s.hint).FontSize(13)
+		content = newThemedBox(primitives.HBox(primitives.Expanded(field), hint).PaddingXY(8, 0).CrossAlign(primitives.CrossAxisCenter), p, func(box *primitives.BoxWidget, t AppearanceSnapshot) {
+			hint.Color(t.MutedText).FontFamily(t.SansSerif)
+			box.Rounded(style.Radius)
+		})
+	}
+	if p.live != nil || p.current().tokens.Profile == Windows11 || style != (FieldStyle{}) || s.hint != "" {
+		appearanceView = &appearanceField{Pane: Slot(content), field: field, appearance: AppearanceContext{p}, style: style, hasHint: s.hint != ""}
+		if custom, ok := painter.(*fieldPainter); ok {
+			appearanceView.custom = custom
+		}
 		content = appearanceView
 	}
 	if !s.hideLabel && s.label != "" {
-		content = primitives.VBox(primitives.Text(s.label), content).Gap(4).CrossAlign(primitives.CrossAxisStretch)
+		label := primitives.Text(s.label)
+		if style.LabelSize > 0 {
+			label.FontSize(style.LabelSize)
+		}
+		if style.BoldLabel {
+			label.Bold()
+		}
+		group := primitives.VBox(label, content).Gap(4).CrossAlign(primitives.CrossAxisStretch)
+		content = group
+		if style != (FieldStyle{}) {
+			content = newThemedBox(group, p, func(_ *primitives.BoxWidget, t AppearanceSnapshot) {
+				label.Color(t.Text)
+				if !style.BoldLabel {
+					label.FontFamily(t.SansSerif)
+				}
+			})
+		}
 	}
 	if s.watch != nil {
 		pane := Slot(content)
@@ -242,11 +290,62 @@ type appearanceField struct {
 	field      *textfield.Widget
 	appearance AppearanceContext
 	hasError   bool
+	style      FieldStyle
+	hasHint    bool
+	custom     *fieldPainter
+}
+
+type fieldPainter struct {
+	controlPainter
+	hovered, disabled bool
+}
+
+func (p *fieldPainter) PaintTextField(c widget.Canvas, s *textfield.PaintState) {
+	p.hovered, p.disabled = s.Hovered, s.Disabled
+	t := p.current().tokens
+	s.ColorScheme = textfield.TextFieldColorScheme{Background: t.Background, TextColor: t.Text, Placeholder: t.MutedText, CursorColor: t.Text, SelectionBg: t.Selection, DisabledBg: orColor(t.Colors.Disabled.Background, t.Surface), DisabledFg: orColor(t.Colors.Disabled.Foreground, t.MutedText)}
+	// The enclosing frame owns the border. The backend retains caret and selection geometry.
+	c.PushClip(s.ContentRect)
+	textfield.DefaultPainter{}.PaintTextField(c, s)
+	c.PopClip()
+}
+func (f *appearanceField) Draw(ctx widget.Context, c widget.Canvas) {
+	if f.custom == nil {
+		f.Pane.Draw(ctx, c)
+		return
+	}
+	t := f.appearance.Snapshot()
+	b := f.Bounds()
+	if f.hasError {
+		b.Max.Y -= t.BodySize + 6
+	}
+	r := f.style.Radius
+	bg := t.Background
+	if f.custom.disabled {
+		bg = orColor(t.Colors.Disabled.Background, t.Surface)
+	}
+	c.DrawRoundRect(b, bg, r)
+	f.Pane.Draw(ctx, c)
+	border, width := t.Divider, float32(1)
+	switch {
+	case f.custom.disabled:
+		border = t.Outline
+	case f.field.HasError():
+		border = t.Error
+		if f.hasError {
+			c.DrawText(f.field.ErrorMessage(), geometry.NewRect(b.Min.X, b.Max.Y, b.Width(), t.BodySize+6), t.BodySize, t.Error, false, widget.TextAlignLeft)
+		}
+	case f.field.IsFocused():
+		border, width = t.FocusRing, 2
+	case f.custom.hovered:
+		border = orColor(t.Colors.FieldHover, t.Outline)
+	}
+	c.StrokeRoundRect(b, border, r, width)
 }
 
 func (f *appearanceField) Layout(ctx widget.Context, limits geometry.Constraints) geometry.Size {
 	style := f.appearance.Snapshot()
-	if style.Profile != Windows11 {
+	if style.Profile != Windows11 && f.style.Height <= 0 && !f.hasHint {
 		return f.Pane.Layout(ctx, limits)
 	}
 	f.hasError = f.field.HasError()
@@ -256,7 +355,11 @@ func (f *appearanceField) Layout(ctx widget.Context, limits geometry.Constraints
 	}
 	fieldLimits := limits
 	fieldLimits.MinHeight = 0
-	size := f.Pane.Layout(ctx, fieldLimits.TightenHeight(style.ControlHeight))
+	h := style.ControlHeight
+	if f.style.Height > 0 {
+		h = f.style.Height
+	}
+	size := f.Pane.Layout(ctx, fieldLimits.TightenHeight(h))
 	size = limits.Constrain(geometry.Sz(size.Width, size.Height+errorHeight))
 	f.SetBounds(geometry.FromPointSize(f.Bounds().Min, size))
 	return size

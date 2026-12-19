@@ -182,12 +182,14 @@ func applyWindowsColors(c *fluent.ColorScheme, p systemPreferences) {
 
 // WindowBuilder configures the application's native window and root column.
 type WindowBuilder struct {
-	title         string
-	width, height int
-	design        *Theme
-	appearance    *AppearanceOptions
-	root          LayoutBuilder
-	onClose       func() bool
+	title               string
+	width, height       int
+	minWidth, minHeight int
+	hasMinimum          bool
+	design              *Theme
+	appearance          *AppearanceOptions
+	root                LayoutBuilder
+	onClose             func() bool
 }
 
 // Window creates a Fluent Go window builder.
@@ -198,6 +200,12 @@ func Window(title string) *WindowBuilder {
 // Size sets the initial content size in logical pixels.
 func (w *WindowBuilder) Size(width, height int) *WindowBuilder {
 	w.width, w.height = width, height
+	return w
+}
+
+// MinSize sets GoGPU's minimum window dimensions. Zero removes a limit.
+func (w *WindowBuilder) MinSize(width, height int) *WindowBuilder {
+	w.minWidth, w.minHeight, w.hasMinimum = width, height, true
 	return w
 }
 
@@ -251,6 +259,9 @@ func (a *App) RunWindow(w *WindowBuilder) error {
 	if w.width <= 0 || w.height <= 0 {
 		return errors.New("window width and height must be positive")
 	}
+	if w.minWidth < 0 || w.minHeight < 0 {
+		return errors.New("minimum window dimensions cannot be negative")
+	}
 	options := AppearanceOptions{Profile: a.design}
 	if w.appearance != nil {
 		options = *w.appearance
@@ -281,10 +292,17 @@ func (a *App) RunWindow(w *WindowBuilder) error {
 	palette := p.fixed.palette
 	if host := a.host.Load(); host != nil {
 		host.SetTitle(w.title)
+		if w.hasMinimum {
+			host.SetMinSize(w.minWidth, w.minHeight)
+		}
 		a.windowWidth, a.windowHeight = w.width, w.height
 		a.SetTheme(palette)
 	} else {
-		a.init(gogpu.DefaultConfig().WithTitle(w.title).WithSize(w.width, w.height), palette)
+		cfg := gogpu.DefaultConfig().WithTitle(w.title).WithSize(w.width, w.height)
+		if w.hasMinimum {
+			cfg = cfg.WithMinSize(w.minWidth, w.minHeight)
+		}
+		a.init(cfg, palette)
 	}
 	if w.onClose != nil {
 		a.OnCloseRequest(w.onClose)

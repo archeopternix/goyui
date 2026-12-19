@@ -3,6 +3,7 @@ package yui
 import (
 	"context"
 	"errors"
+	"image"
 
 	"github.com/gogpu/ui/core/button"
 	"github.com/gogpu/ui/state"
@@ -17,6 +18,8 @@ type ButtonBuilder struct {
 
 type buttonSpec struct {
 	text        string
+	style       ButtonStyle
+	icon        image.Image
 	variant     button.Variant
 	disabled    bool
 	enabledWhen state.ReadonlySignal[bool]
@@ -109,10 +112,22 @@ func (b *ButtonBuilder) OnClick(fn func()) *ButtonBuilder {
 	return b
 }
 
+// Icon adds an image to the button's single focus target.
+func (b *ButtonBuilder) Icon(src image.Image) *ButtonBuilder { b.spec.icon = src; return b }
+
+// Style configures an opt-in button presentation.
+func (b *ButtonBuilder) Style(style ButtonStyle) *ButtonBuilder { b.spec.style = style; return b }
+
 // Build snapshots the button configuration.
 func (b *ButtonBuilder) Build() (Node, error) {
 	if b == nil {
 		return Node{}, errors.New("nil button")
+	}
+	if b.spec.style.IconOnly && b.spec.icon == nil {
+		return Node{}, errors.New("icon-only button requires an image")
+	}
+	if b.spec.icon != nil && b.spec.text == "" && b.spec.textValue == nil {
+		return Node{}, errors.New("icon buttons require a label")
 	}
 	return Node{ID: b.id, Spec: b.spec}, nil
 }
@@ -120,7 +135,7 @@ func (b *ButtonBuilder) Build() (Node, error) {
 func (s buttonSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget {
 	options := []button.Option{
 		button.TextOpt(s.text), button.VariantOpt(s.variant), button.Disabled(s.disabled),
-		button.OnClick(s.onClick), button.PainterOpt(buttonAppearance{controlPainter{p}, s.explicit, s.destructive}),
+		button.OnClick(s.onClick),
 	}
 	if !s.disabled && s.enabledWhen != nil {
 		options = append(options, button.DisabledReadonlySignal(invertedBool{s.enabledWhen}))
@@ -131,7 +146,23 @@ func (s buttonSpec) nativeWidget(p painters, _ []widget.Widget) widget.Widget {
 	if s.textValue != nil {
 		options = append(options, button.TextReadonlySignal(s.textValue))
 	}
-	return button.New(options...)
+	if s.icon == nil && s.style == (ButtonStyle{}) {
+		return button.New(append(options, button.PainterOpt(buttonAppearance{controlPainter{p}, s.explicit, s.destructive}))...)
+	}
+	if !s.explicit && p.current().tokens.Profile == Windows11 {
+		options = append(options, button.VariantOpt(button.Outlined))
+	}
+	view := &actionView{controlPainter: controlPainter{p}, style: s.style, icon: iconImage{src: s.icon}, destructive: s.destructive, size: button.Medium}
+	if s.small {
+		view.size = button.Small
+	}
+	label := func() string {
+		if s.textValue != nil {
+			return s.textValue.Get()
+		}
+		return s.text
+	}
+	return newAction(view, label, options...)
 }
 
 // Invert on subscription so the binding is released by the button's lifecycle.

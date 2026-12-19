@@ -13,7 +13,7 @@ import (
 
 const (
 	module  = "github.com/gogpu/gogpu"
-	version = "v0.54.1"
+	version = "v0.56.4"
 )
 
 func main() {

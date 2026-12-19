@@ -86,6 +86,10 @@ func (d *feedbackDemo) preview() yui.Component {
 			func() { d.record("dismiss", severity+" dismissed"); s.replace(d.notification, nil) }))
 		d.record("show", severity)
 	}
+	step := yui.NewValue(1)
+	progress := yui.NewValue(.5)
+	advance := func() { step.Set((step.Get() + 1) % 3); progress.Set(float64(step.Get()) / 2) }
+	buttonStyle := yui.ButtonStyle{Height: 48, IconSize: 22, Gap: 10, FullColor: true}
 	dismissal := yui.DialogOptions{KeepOpenOnBackdrop: true}
 	return yui.Column().Padding(22).Gap(12).Children(heading("Dialogs and feedback"),
 		card(label("Dialogs"), yui.Row().Gap(8).Children(
@@ -108,6 +112,24 @@ func (d *feedbackDemo) preview() yui.Component {
 			})),
 			yui.Popover("Show popover", card(yui.Text("Anchored to this button.")),
 				func() { d.record("open", "Popover opened") }, func() { d.record("dismiss", "Popover dismissed") })),
+		card(label("Review workflow"), yui.Stepper([]string{"Select", "Review", "Finish"}, step),
+			yui.Box(yui.BoxStyle{Dashed: true, Surface: yui.AccentTint, PaddingX: 12, PaddingY: 10, Radius: 10, Gap: 6, Align: yui.Stretch},
+				yui.Text("Documents / Shared library / Drafts / Research / Background material / Annual report / Field observations.pdf").MiddleEllipsis().OnActivate(advance),
+				yui.TextField("Reference").Bind(yui.NewValue("")).TrailingHint("(optional)").Style(yui.FieldStyle{Height: 40, Radius: 8, LabelSize: 14, BoldLabel: true})),
+			yui.Row().Gap(8).Children(yui.StatusChip("Ready", yui.StatusSuccess, nil), yui.StatusChip("Missing", yui.StatusError, nil), yui.StatusChip("Review", yui.StatusWarning, advance)),
+			yui.ProgressBarWithLabel(progress, false),
+			yui.Row().Gap(10).Children(yui.Button("Previous").Style(buttonStyle).Icon(s.artwork).Secondary().Disabled(true),
+				yui.Button("Review").Style(buttonStyle).Icon(s.artwork).Secondary().OnClick(advance),
+				yui.Button("Next").Primary().Icon(s.artwork).Style(yui.ButtonStyle{Above: true, Height: 72, IconSize: 28, LabelSize: 15, Bold: true, BaselineInset: 16, FullColor: true}).OnClick(advance)),
+			yui.Box(yui.BoxStyle{Height: 112, Align: yui.Stretch}, yui.VirtualRows("Records", 500, 32, func(i int) yui.Component {
+				status := "Ready"
+				tone := yui.StatusSuccess
+				if i%4 == 0 {
+					status = "Unchecked"
+					tone = yui.StatusNeutral
+				}
+				return yui.Row().Children(yui.Expanded(yui.Text(fmt.Sprintf("Record %d", i+1))), yui.StatusChip(status, tone, nil))
+			}))),
 		card(label("Badges and chips"), yui.Row().Gap(8).Children(yui.Badge(d.count, true),
 			action("Increment", func() { d.count.Set(d.count.Get() + 1); d.record("increment", fmt.Sprint(d.count.Get())) }),
 			yui.Chip("Filter", d.selected, func(on bool) { d.record("chip", fmt.Sprint(on)) }))),
