@@ -30,14 +30,9 @@ Use `TextArea("Notes", notes)` for an editable multiline string binding or `Read
 
 GoYUI Studio demonstrates controls, data views, file and job workflows, and GPU rendering through the public API. [Studio guide](examples/showcase/README.md)
 
-Build Studio on Windows from the repository root with Go and Git installed.
+Pushing a version tag such as `v0.1.1` triggers the [release workflow](.github/workflows/release.yml). It publishes `goyui-studio` for Linux and macOS (amd64 and arm64) and Windows (amd64) with SHA-256 checksums on [GitHub Releases](https://github.com/archeopternix/goyui/releases).
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-showcase.ps1
-.\dist\goyui-studio.exe
-```
-
-The script builds for the host with CGO disabled and applies the pinned close-veto patch on Windows. Set `-OutputPath` to choose another artifact path. Relative output paths are resolved from the caller's directory.
+The Windows release omits the close-veto patch. See the [Studio build instructions](examples/showcase/README.md#build-and-run) for a patched local build.
 
 ## Window appearance
 

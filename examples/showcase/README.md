@@ -4,20 +4,19 @@ Studio is the native reference application for exploring the GoYUI widget catalo
 
 ## Build and run
 
-From the repository root with Go 1.27.3 and Git:
+From the repository root on Linux or macOS, run
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-showcase.ps1
-.\dist\goyui-studio.exe
+```sh
+CGO_ENABLED=0 go build -o goyui-studio ./examples/showcase
+./goyui-studio
 ```
 
-The script can be called by absolute path from another working directory. Use `-OutputPath` to override the default binary. It builds for the host with CGO disabled. On Windows it applies the [close-veto patch](../../docs/backend-capabilities.md) to the pinned GoGPU v0.54.1. Use `pwsh -File ./scripts/build-showcase.ps1` on Linux or macOS with PowerShell installed.
-
-On Windows, set the desired profile, color mode, and density in Studio, then capture its client area as PNG. The capture prints the pixel dimensions and the monitor DPI for the selected window.
+On Windows, use Go and Git to include the [close-veto patch](../../docs/backend-capabilities.md) omitted from the release binary.
 
 ```powershell
-Get-Process goyui-studio | Select-Object Id, MainWindowTitle
-powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/capture-showcase.ps1 -ProcessId 1234 -OutputPath ./dist/studio-light.png
+$env:CGO_ENABLED = '0'
+go run ./internal/cmd/gogpu-patch build -o goyui-studio.exe ./examples/showcase
+.\goyui-studio.exe
 ```
 
 ## Using Studio

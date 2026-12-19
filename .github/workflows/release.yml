@@ -1,0 +1,14 @@
+name: Release GoYUI Studio
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: archeopternix/go-build-workflows/.github/workflows/go-release.yml@v1
+    with:
+      main-package: ./examples/showcase
+      binary-name: goyui-studio
