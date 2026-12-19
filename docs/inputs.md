@@ -22,6 +22,11 @@ Public API:
 - `(*ButtonBuilder) OnClick(fn func()) *ButtonBuilder` Sets the callback for mouse and keyboard activation.
 - `(*ButtonBuilder) Build() (Node, error)` Snapshots the button configuration.
 
+Callbacks:
+- `fn func()`
+
+Example: [examples/inputs/button/main.go](../examples/inputs/button/main.go)
+
 ### Checkbox
 
 Description: A labelled toggle built on the GoGPU/UI `core/checkbox` widget. Its checked state is two-way bound to a value. `CheckboxWith` adds disabled, indeterminate, and change-callback options.
@@ -30,6 +35,12 @@ Public API:
 - `Checkbox(label string, checked yui.Value[bool]) yui.Component` Creates a checkbox.
 - `CheckboxWith(label string, checked yui.Value[bool], config CheckboxOptions) yui.Component` Creates a checkbox with explicit options.
 - `CheckboxOptions` (struct) `Disabled, Indeterminate bool`, `EnabledWhen state.ReadonlySignal[bool]`, `OnChange func(bool)`.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `CheckboxOptions.OnChange func(bool)`
+
+Example: [examples/inputs/checkbox/main.go](../examples/inputs/checkbox/main.go)
 
 ### Dropdown
 
@@ -38,6 +49,12 @@ Description: A dropdown list built on the GoGPU/UI `core/dropdown` widget. The s
 Public API:
 - `Dropdown(placeholder string, items []string, selected yui.Value[int]) yui.Component` Creates the dropdown.
 - `DropdownWith(placeholder, hint string, items []string, selected yui.Value[int], onChange func(int, string)) yui.Component` Creates the dropdown with an accessibility hint and a change callback that receives the index and label.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(int, string)`
+
+Example: [examples/inputs/dropdown/main.go](../examples/inputs/dropdown/main.go)
 
 ### Integer field
 
@@ -46,6 +63,11 @@ Description: A text field that accepts a whole number within an inclusive range.
 Public API:
 - `IntegerField(label string, value yui.Value[int], minimum, maximum int, onChange func(int)) *TextFieldBuilder` Creates the field.
 
+Callbacks:
+- `onChange func(int)`
+
+Example: [examples/inputs/integer-field/main.go](../examples/inputs/integer-field/main.go)
+
 ### Radio
 
 Description: A horizontal group of radio buttons built on the GoGPU/UI `core/radio` widget. Each option has a stable ID and a visible label. The selected ID is bound two-way to a string value.
@@ -53,6 +75,12 @@ Description: A horizontal group of radio buttons built on the GoGPU/UI `core/rad
 Public API:
 - `Radio(label string, options []RadioOption, selected yui.Value[string], onChange func(string)) yui.Component` Creates the group. The label is used for accessibility.
 - `RadioOption` (struct) `ID, Label string` An option with a stable ID and visible label.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(string)`
+
+Example: [examples/inputs/radio/main.go](../examples/inputs/radio/main.go)
 
 ### Slider
 
@@ -60,6 +88,12 @@ Description: A horizontal slider built on the GoGPU/UI `core/slider` widget. The
 
 Public API:
 - `Slider(hint string, minValue, maxValue, step float32, value yui.Value[float32], onChange func(float32)) yui.Component` Creates the slider. `hint` is used for accessibility.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(float32)`
+
+Example: [examples/inputs/slider/main.go](../examples/inputs/slider/main.go)
 
 ### Text area
 
@@ -68,6 +102,11 @@ Description: A multiline editor that preserves explicit line breaks and scrolls 
 Public API:
 - `TextArea(label string, value yui.Value[string]) yui.Component` Creates an editable text area.
 - `ReadOnlyTextArea(label string, value yui.ReadonlyValue[string]) yui.Component` Creates a selectable, read-only text area.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks: None.
+
+Example: [examples/inputs/text-area/main.go](../examples/inputs/text-area/main.go)
 
 ### Text field
 
@@ -94,3 +133,13 @@ Public API:
 - `(*TextFieldBuilder) ValidationError() error` Returns the current validation result for the bound text.
 - `(*TextFieldBuilder) Build() (Node, error)` Snapshots the field configuration.
 - `FocusHandle` (struct) Targets a mounted text field without exposing the native widget. `(*FocusHandle) Focus(app *yui.App)` requests keyboard focus on the UI thread, and `FocusIn(ctx widget.Context)` focuses it using the current context.
+
+Callbacks:
+- `format func(T) string`
+- `parse func(string) (T, error)`
+- `onChange func(T)`
+- `fn func() bool`
+- `fn func(string)`
+- `fn func(string) string`
+
+Example: [examples/inputs/text-field/main.go](../examples/inputs/text-field/main.go)

@@ -1,0 +1,21 @@
+package main
+
+import (
+	"log"
+
+	yui "github.com/archeopternix/goyui"
+
+)
+
+func main() {
+	app := yui.NewDesktop("Toast", 480, 360, 320, 240)
+
+	if err := app.SetContent(yui.Column().Gap(10).Padding(16).Children(
+		yui.Toast("Changes saved", func() { log.Println("dismissed") }),
+	)); err != nil {
+		log.Fatal(err)
+	}
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

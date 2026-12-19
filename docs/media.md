@@ -10,6 +10,12 @@ Public API:
 - `ImageViewer(source yui.ReadonlyValue[image.Image], label string, view yui.Value[ImageView], onChange func(ImageView)) yui.Component` Creates the viewer.
 - `ImageView` (struct) `Zoom, PanX, PanY float32` The magnification and pan. Zoom 1 fits the image and zero pan centers it.
 - `DecodeImage(ctx context.Context, r io.Reader, maxBytes, maxPixels int64) (image.Image, error)` Decodes a JPEG, PNG, or the first frame of a GIF. The compressed size and decoded pixel count are limited. The caller owns the reader.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(ImageView)`
+
+Example: [examples/media/image-viewer/main.go](../examples/media/image-viewer/main.go)
 
 ### Thumbnail
 
@@ -17,6 +23,12 @@ Description: A bounded, scaled preview of an image with optional keyboard activa
 
 Public API:
 - `Thumbnail(src image.Image, alt string, size int, activate func()) yui.Component` Creates the thumbnail.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `activate func()`
+
+Example: [examples/media/thumbnail/main.go](../examples/media/thumbnail/main.go)
 
 ### Image gallery
 
@@ -25,6 +37,13 @@ Description: A virtualized grid of thumbnails selected by stable ID. Supply smal
 Public API:
 - `ImageGallery(label string, items []GalleryImage, selected yui.Value[string], onSelect, onActivate func(string)) yui.Component` Creates the gallery. `onActivate` is called from the open button. A nil `onActivate` disables it.
 - `GalleryImage` (struct) `ID, Label string`, `Image image.Image` A thumbnail and its alternative text.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onSelect func(string)`
+- `onActivate func(string)`
+
+Example: [examples/media/image-gallery/main.go](../examples/media/image-gallery/main.go)
 
 ### Image comparison
 
@@ -32,6 +51,12 @@ Description: Shows two images aligned at a movable vertical split. The left part
 
 Public API:
 - `ImageComparison(first, second image.Image, description string, split yui.Value[float32], onChange func(float32)) yui.Component` Creates the comparison view.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(float32)`
+
+Example: [examples/media/image-comparison/main.go](../examples/media/image-comparison/main.go)
 
 ### Histogram
 
@@ -40,6 +65,11 @@ Description: A bar chart of luminance distribution, with 256 bins from dark to l
 Public API:
 - `Histogram(label string, bins yui.Value[[256]uint64]) yui.Component` Creates the chart.
 - `ImageHistogram(ctx context.Context, src image.Image, maxSamples int) ([256]uint64, error)` Samples the image's luminance into 256 bins. Transparent pixels are ignored.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks: None.
+
+Example: [examples/media/histogram/main.go](../examples/media/histogram/main.go)
 
 ### Timeline
 
@@ -48,6 +78,13 @@ Description: A scrubber for media position, with a slider, a duration text field
 Public API:
 - `Timeline(duration yui.ReadonlyValue[time.Duration], position yui.Value[time.Duration], selection yui.Value[TimeRange], onSeek func(time.Duration), onSelect func(TimeRange)) yui.Component` Creates the timeline. `selection` may be nil to disable range selection.
 - `TimeRange` (struct) `Start, End time.Duration` An inclusive range of offsets.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onSeek func(time.Duration)`
+- `onSelect func(TimeRange)`
+
+Example: [examples/media/timeline/main.go](../examples/media/timeline/main.go)
 
 ### Crop editor
 
@@ -55,6 +92,14 @@ Description: Previews and applies a crop rectangle in source pixel coordinates. 
 
 Public API:
 - `CropEditor(src image.Image, label string, selection yui.Value[image.Rectangle], onChange func(image.Rectangle), apply func(image.Rectangle) error, cancel func()) yui.Component` Creates the editor. A nil or empty image shows "No image to crop".
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(image.Rectangle)`
+- `apply func(image.Rectangle) error`
+- `cancel func()`
+
+Example: [examples/media/crop-editor/main.go](../examples/media/crop-editor/main.go)
 
 ### Color adjustment
 
@@ -64,6 +109,13 @@ Public API:
 - `ColorAdjustment(src image.Image, label string, settings yui.Value[ColorSettings], onChange func(ColorSettings), apply func(ColorSettings) error) yui.Component` Creates the editor.
 - `ColorSettings` (struct) `Brightness, Contrast, Saturation float32` Each value ranges from -1 to 1.
 - `AdjustImage(ctx context.Context, src image.Image, settings ColorSettings, maxPixels int64) (*image.NRGBA, error)` Applies the settings and returns a new image. Images larger than `maxPixels` are rejected.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(ColorSettings)`
+- `apply func(ColorSettings) error`
+
+Example: [examples/media/color-adjustment/main.go](../examples/media/color-adjustment/main.go)
 
 ### Audio waveform
 
@@ -73,6 +125,13 @@ Public API:
 - `AudioWaveform(label string, peaks yui.ReadonlyValue[[]WaveformPeak], duration yui.ReadonlyValue[time.Duration], position yui.Value[time.Duration], selection yui.Value[TimeRange], onSeek func(time.Duration), onSelect func(TimeRange)) yui.Component` Creates the waveform with a timeline underneath.
 - `WaveformPeak` (struct) `Min, Max float32` Normalized minimum and maximum amplitude for one time bin.
 - `ReadWaveform(ctx context.Context, r io.Reader, samples int64, bins int) ([]WaveformPeak, error)` Reads `samples` frames and reduces them to between 1 and 4096 bins.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onSeek func(time.Duration)`
+- `onSelect func(TimeRange)`
+
+Example: [examples/media/audio-waveform/main.go](../examples/media/audio-waveform/main.go)
 
 ### Audio player
 
@@ -82,6 +141,11 @@ Public API:
 - `AudioPlayer(a *yui.App, ctx context.Context, label string, transport MediaTransport) yui.Component` Creates the player. A nil transport shows "Playback transport unavailable".
 - `MediaTransport` (interface) `State() yui.ReadonlyValue[MediaState]`, `Play(context.Context) error`, `Pause(context.Context) error`, `Seek(context.Context, time.Duration) error` The host's playback engine. The host owns cleanup and end-of-stream detection.
 - `MediaState` (struct) `Position, Duration time.Duration`, `Playing, Ended bool`, `Frame image.Image`, `Err error` The current playback state. `Frame` is used by video only.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks: None.
+
+Example: [examples/media/audio-player/main.go](../examples/media/audio-player/main.go)
 
 ### Video player
 
@@ -89,3 +153,8 @@ Description: Transport controls for video plus a frame display. It uses the same
 
 Public API:
 - `VideoPlayer(a *yui.App, ctx context.Context, label string, transport MediaTransport) yui.Component` Creates the player with the frame display. The `MediaTransport` and `MediaState` types are the same as for Audio player.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks: None.
+
+Example: [examples/media/video-player/main.go](../examples/media/video-player/main.go)

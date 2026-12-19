@@ -8,6 +8,11 @@ Description: A read-only, monospace display of preformatted source. It is horizo
 
 Public API:
 - `CodeBlock(source string) yui.Component` Creates the block. Trailing newlines are removed.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks: None.
+
+Example: [examples/components/code-block/main.go](../examples/components/code-block/main.go)
 
 ### Directory picker
 
@@ -19,6 +24,10 @@ Public API:
 - `(*PathPicker) Choose() error` Opens the native dialog on the UI thread and binds the result. Returns an error if the dialog fails or the platform is unsupported.
 - `(*PathPicker) Select(path string) error` Validates and binds a path. The path must be an existing directory.
 
+Callbacks: None.
+
+Example: [examples/components/directory-picker/main.go](../examples/components/directory-picker/main.go)
+
 ### File picker
 
 Description: A button that opens a native file chooser, filtered by the given extensions, and binds the selected file path. It is a `PathPicker` in file mode. Extensions are normalized, so `".md"`, `"md"`, and `"*.md"` are equivalent. A file that does not match the extensions, or is not a regular file, is rejected with an error.
@@ -29,12 +38,21 @@ Public API:
 - `(*PathPicker) Choose() error` Opens the native file dialog. Same as Directory picker.
 - `(*PathPicker) Select(path string) error` Validates and binds a file path. Same as Directory picker.
 
+Callbacks: None.
+
+Example: [examples/components/file-picker/main.go](../examples/components/file-picker/main.go)
+
 ### File drop
 
 Description: Accepts a single file dropped anywhere on the window, checks it against the picker's extensions, and binds it to the picker's value. It is a method on `PathPicker`, so it works with File picker and not as a standalone component. Dropping more than one path shows an error. Register it before the window runs, and call the returned function after the run ends to remove the drop target.
 
 Public API:
 - `(*PathPicker) AcceptWindowDrops(enabled func() bool) func()` Registers the window-wide drop target. `enabled` is checked on the UI thread before a drop is applied. The returned function unregisters the target.
+
+Callbacks:
+- `enabled func() bool`
+
+Example: [examples/components/file-drop/main.go](../examples/components/file-drop/main.go)
 
 ### Job actions
 
@@ -59,6 +77,13 @@ Public API:
 - `JobMode` (type) `Execute`, `Simulate`.
 - `JobState` (type) `JobIdle`, `JobRunning`, `JobCancelling`, `JobSucceeded`, `JobFailed`, `JobCancelled`.
 - `JobResult` (struct) `Mode JobMode`, `State JobState`, `Err error`.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `start func(JobMode) error`
+- `work func(context.Context, *JobRun) error`
+
+Example: [examples/components/job-actions/main.go](../examples/components/job-actions/main.go)
 
 ### Job progress
 
@@ -66,6 +91,11 @@ Description: Status text and a progress bar for a `Job`. The status shows the cu
 
 Public API:
 - `JobProgress(job *Job) yui.Component` Creates the status and progress display.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks: None.
+
+Example: [examples/components/job-progress/main.go](../examples/components/job-progress/main.go)
 
 ### Log viewer
 
@@ -75,6 +105,11 @@ Public API:
 - `LogViewer(app *yui.App, file *os.File) yui.Component` Creates the viewer.
 - `LogViewerWithState(app *yui.App, file *os.File, state *LogViewState) yui.Component` Creates the viewer and keeps its navigation when the component is rebuilt. Use one mounted viewer per state.
 - `LogViewState` (struct) Holds the requested page. The zero value starts with the five-line preview.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks: None.
+
+Example: [examples/components/log-viewer/main.go](../examples/components/log-viewer/main.go)
 
 ### Markdown viewer
 
@@ -82,6 +117,11 @@ Description: Renders a subset of Markdown as native widgets. It supports heading
 
 Public API:
 - `MarkdownViewer(markdown string) yui.Component` Creates the viewer.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks: None.
+
+Example: [examples/components/markdown-viewer/main.go](../examples/components/markdown-viewer/main.go)
 
 ### Notification
 
@@ -91,6 +131,13 @@ Public API:
 - `Notification(title, message string, acknowledge, dismiss func()) yui.Component` Creates a neutral notification.
 - `NotificationWithSeverity(severity NotificationSeverity, title, message string, acknowledge, dismiss func()) yui.Component` Creates a notification with a severity accent. Values outside the defined constants are shown as neutral.
 - `NotificationSeverity` (type) `NotificationInfo` (blue), `NotificationWarning` (yellow), `NotificationError` (red).
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `acknowledge func()`
+- `dismiss func()`
+
+Example: [examples/components/notification/main.go](../examples/components/notification/main.go)
 
 ### Search box
 
@@ -99,12 +146,24 @@ Description: A text field for search queries. After the user stops typing for `d
 Public API:
 - `(*App) SearchBox(ctx context.Context, label string, value yui.Value[string], delay time.Duration, search func(string)) *yui.TextFieldBuilder` Creates the search field. It returns a text-field builder, so the usual text-field methods can be chained.
 
+Callbacks:
+- `search func(string)`
+
+Example: [examples/components/search-box/main.go](../examples/components/search-box/main.go)
+
 ### Settings panel
 
 Description: A panel that wraps settings content with Apply and Reset buttons. It stores no settings itself; the buttons call the given callbacks. Built on `yui.Panel`.
 
 Public API:
 - `SettingsPanel(content yui.Component, apply, reset func()) yui.Component` Creates the panel.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `apply func()`
+- `reset func()`
+
+Example: [examples/components/settings-panel/main.go](../examples/components/settings-panel/main.go)
 
 ### Status bar
 
@@ -112,6 +171,11 @@ Description: A single line of status text below a divider. It updates when the b
 
 Public API:
 - `StatusBar(message state.ReadonlySignal[string]) yui.Component` Creates the status bar. `state` is `github.com/gogpu/ui/state`.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks: None.
+
+Example: [examples/components/status-bar/main.go](../examples/components/status-bar/main.go)
 
 ### Toast
 
@@ -119,6 +183,12 @@ Description: A panel with a short message and a Dismiss button. The widget has n
 
 Public API:
 - `Toast(message string, dismiss func()) yui.Component` Creates the toast.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `dismiss func()`
+
+Example: [examples/components/toast/main.go](../examples/components/toast/main.go)
 
 ### Wizard
 
@@ -127,3 +197,12 @@ Description: A multi-step flow that shows one step at a time, with the heading "
 Public API:
 - `Wizard(step yui.Value[int], steps []WizardStep, onStep func(int), finish, cancel func()) yui.Component` Creates the wizard. An empty `steps` slice shows a placeholder message.
 - `WizardStep` (struct) `Title string`, `Content yui.Component`, `Validate func() error`.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onStep func(int)`
+- `finish func()`
+- `cancel func()`
+- `WizardStep.Validate func() error`
+
+Example: [examples/components/wizard/main.go](../examples/components/wizard/main.go)

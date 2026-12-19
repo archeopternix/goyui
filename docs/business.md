@@ -9,6 +9,16 @@ Description: A validated form container that returns a `yui.Component`. It is co
 Public API:
 - `Form(fields []Field, submit func() error, reset func()) yui.Component` Creates the form. `submit` runs only after validation succeeds.
 - `Field` (struct) `ID, Label string`, `Input yui.Component`, `Required bool`, `Validate func() error`, `Reset func()`, `Focus func()` Describes one input. `ID` identifies the field in validation summaries. If `Focus` is nil and `Input` is a text field, focus is wired automatically.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `submit func() error`
+- `reset func()`
+- `Field.Validate func() error`
+- `Field.Reset func()`
+- `Field.Focus func()`
+
+Example: [examples/business/form/main.go](../examples/business/form/main.go)
 
 ### Form field
 
@@ -16,6 +26,11 @@ Description: A labelled input with a validation message slot. It returns a `yui.
 
 Public API:
 - `FormField(field Field, problem yui.Value[string]) yui.Component` Renders the field. `problem` holds the message shown under the input; an empty string shows nothing.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks: None.
+
+Example: [examples/business/form-field/main.go](../examples/business/form-field/main.go)
 
 ### Validation summary
 
@@ -24,6 +39,12 @@ Description: A list of validation issues shown above a form. With no issues it r
 Public API:
 - `ValidationSummary(issues yui.Value[[]FieldIssue], onSelect func(string)) yui.Component` Displays the issues.
 - `FieldIssue` (struct) `ID, Label, Message string` One validation issue. `Label` is prefixed to `Message` when set.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onSelect func(string)`
+
+Example: [examples/business/validation-summary/main.go](../examples/business/validation-summary/main.go)
 
 ### Decimal field
 
@@ -34,12 +55,23 @@ Public API:
 - `ParseDecimal(text string) (Decimal, error)` Parses an optional sign, ASCII digits, and an optional decimal point.
 - `(Decimal) String() string` Returns the value with a dot separator. The zero value returns `0`.
 
+Callbacks:
+- `onChange func(Decimal)`
+
+Example: [examples/business/decimal-field/main.go](../examples/business/decimal-field/main.go)
+
 ### Currency field
 
 Description: An exact amount with a separate ISO currency code. It is composed of a `yui.Column` containing a Decimal field and a dropdown labelled "Currency" populated from `codes`. Changing either control calls `onChange(amount, currency)`. The host supplies the list of allowed codes.
 
 Public API:
 - `CurrencyField(label string, amount yui.Value[Decimal], currency yui.Value[string], codes []string, separator rune, onChange func(Decimal, string)) yui.Component` Creates the field.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(Decimal, string)`
+
+Example: [examples/business/currency-field/main.go](../examples/business/currency-field/main.go)
 
 ### Percentage field
 
@@ -48,6 +80,11 @@ Description: A Decimal field for percentage points, where 25 means 25 %. It retu
 Public API:
 - `PercentageField(label string, value yui.Value[Decimal], separator rune, onChange func(Decimal)) *yui.TextFieldBuilder` Creates the field.
 
+Callbacks:
+- `onChange func(Decimal)`
+
+Example: [examples/business/percentage-field/main.go](../examples/business/percentage-field/main.go)
+
 ### Password field
 
 Description: A masked text field for secrets. It returns a `*yui.TextFieldBuilder` in masked mode, so characters are hidden on screen and in accessibility values. The host owns storage, and secret values must be kept out of logs.
@@ -55,12 +92,22 @@ Description: A masked text field for secrets. It returns a `*yui.TextFieldBuilde
 Public API:
 - `PasswordField(label string, secret yui.Value[string], onChange func(string)) *yui.TextFieldBuilder` Creates the field.
 
+Callbacks:
+- `onChange func(string)`
+
+Example: [examples/business/password-field/main.go](../examples/business/password-field/main.go)
+
 ### Email field
 
 Description: A text field for mailbox addresses that uses the native email input type. An empty value is accepted because the field is optional. Non-empty text must parse as a single address with `net/mail` and must match the parsed address exactly, so display names are rejected. Only the syntax is checked, not whether the mailbox exists. The bound value is updated only when the text is valid.
 
 Public API:
 - `EmailField(label string, value yui.Value[string], onChange func(string)) *yui.TextFieldBuilder` Creates the field.
+
+Callbacks:
+- `onChange func(string)`
+
+Example: [examples/business/email-field/main.go](../examples/business/email-field/main.go)
 
 ### Date field
 
@@ -70,6 +117,12 @@ Public API:
 - `DateField(label string, value yui.Value[Date], onChange func(Date)) yui.Component` Creates the field.
 - `ParseDate(text string) (Date, error)` Parses `YYYY-MM-DD`. Empty input returns the unset date.
 - `(Date) String() string` Returns the ISO date, or an empty string when unset.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(Date)`
+
+Example: [examples/business/date-field/main.go](../examples/business/date-field/main.go)
 
 ### Date range field
 
@@ -78,6 +131,12 @@ Description: Two date-only fields, start and end, in a two-column grid with orde
 Public API:
 - `DateRangeField(label string, value yui.Value[DateRange], onChange func(DateRange)) yui.Component` Creates the field.
 - `DateRange` (struct) `Start, End Date` An inclusive range of calendar dates. A zero bound is open.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(DateRange)`
+
+Example: [examples/business/date-range-field/main.go](../examples/business/date-range-field/main.go)
 
 ### Multi-select
 
@@ -85,6 +144,12 @@ Description: A list of checkboxes bound to a set of stable option IDs. It is com
 
 Public API:
 - `MultiSelect(label string, options []yui.RadioOption, selected yui.Value[[]string], onChange func([]string)) yui.Component` Creates the control. `selected` holds option IDs.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func([]string)`
+
+Example: [examples/business/multi-select/main.go](../examples/business/multi-select/main.go)
 
 ### Auto-complete
 
@@ -93,6 +158,12 @@ Description: A text search that shows matching options while the user types and 
 Public API:
 - `AutoComplete(app *yui.App, ctx context.Context, label string, query yui.Value[string], selected yui.Value[yui.RadioOption], search ChoiceSearch, onSelect func(yui.RadioOption)) yui.Component` Creates the field. `ctx` bounds the widget's lifetime.
 - `ChoiceSearch` (type) `func(context.Context, string) ([]yui.RadioOption, error)` The host's search function. It returns labelled options with stable IDs.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onSelect func(yui.RadioOption)`
+
+Example: [examples/business/auto-complete/main.go](../examples/business/auto-complete/main.go)
 
 ### Lookup field
 
@@ -100,6 +171,12 @@ Description: The same behavior as Auto-complete, plus a "Clear selection" action
 
 Public API:
 - `LookupField(app *yui.App, ctx context.Context, label string, query yui.Value[string], selected yui.Value[yui.RadioOption], search ChoiceSearch, onSelect func(yui.RadioOption)) yui.Component` Creates the field. Parameters match AutoComplete.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onSelect func(yui.RadioOption)`
+
+Example: [examples/business/lookup-field/main.go](../examples/business/lookup-field/main.go)
 
 ### Editable data table
 
@@ -108,6 +185,16 @@ Description: A virtual table of typed rows with cell editing. It is built on `yu
 Public API:
 - `EditableDataTable[T any](label string, columns []EditColumn[T], rows yui.ReadonlyValue[[]T], rowID func(T) string, selected yui.Value[int], commit func(id string, updated T) error, onSort func(string, bool)) yui.Component` Creates the table. The edit action is disabled when `rowID` or `commit` is nil.
 - `EditColumn[T]` (struct) Embeds `yui.TableColumn` and adds `Format func(T) string` and `Parse func(row T, input string) (T, error)`. `Parse` must return an updated copy and must not modify the input row.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `rowID func(T) string`
+- `commit func(id string, updated T) error`
+- `onSort func(string, bool)`
+- `EditColumn[T].Format func(T) string`
+- `EditColumn[T].Parse func(row T, input string) (T, error)`
+
+Example: [examples/business/editable-data-table/main.go](../examples/business/editable-data-table/main.go)
 
 ### Filter bar
 
@@ -115,6 +202,12 @@ Description: A horizontal row that hosts filter controls, with Apply and Reset b
 
 Public API:
 - `FilterBar[T any](controls yui.Component, criteria yui.Value[T], defaults T, onChange func(T)) yui.Component` Creates the bar.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(T)`
+
+Example: [examples/business/filter-bar/main.go](../examples/business/filter-bar/main.go)
 
 ### Master detail
 
@@ -122,6 +215,13 @@ Description: A split view with a list of items on the left and a detail panel on
 
 Public API:
 - `MasterDetail(options yui.ReadonlyValue[[]yui.RadioOption], selected yui.Value[string], detail func(string) yui.Component, onSelect func(string)) yui.Component` Creates the view.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `detail func(string) yui.Component`
+- `onSelect func(string)`
+
+Example: [examples/business/master-detail/main.go](../examples/business/master-detail/main.go)
 
 ### Pagination
 
@@ -129,6 +229,12 @@ Description: Previous and Next buttons with a "Page X of Y" label. Page numbers 
 
 Public API:
 - `Pagination(page yui.Value[int], count yui.ReadonlyValue[int], onChange func(int)) yui.Component` Creates the control. `count` is the total number of pages.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `onChange func(int)`
+
+Example: [examples/business/pagination/main.go](../examples/business/pagination/main.go)
 
 ### Address form
 
@@ -137,6 +243,14 @@ Description: An editor for a postal address with recipient, street, second line,
 Public API:
 - `AddressForm(label string, value yui.Value[Address], countries []yui.RadioOption, validate func(Address) error, onChange func(Address), submit func(Address) error) yui.Component` Creates the form. `validate` runs before `submit`.
 - `Address` (struct) `Recipient, Line1, Line2, Locality, Region, PostalCode, Country string` The postal address. `Country` is the host's stable country code.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `validate func(Address) error`
+- `onChange func(Address)`
+- `submit func(Address) error`
+
+Example: [examples/business/address-form/main.go](../examples/business/address-form/main.go)
 
 ### Kanban board
 
@@ -145,3 +259,9 @@ Description: A board with one column per status and the cards shown as buttons i
 Public API:
 - `KanbanBoard(columns []yui.RadioOption, cards yui.ReadonlyValue[[]KanbanCard], move func(cardID, columnID string) error) yui.Component` Creates the board. `move` is called only when the destination differs from the card's current column.
 - `KanbanCard` (struct) `ID, Title, ColumnID string` A card and its current column.
+- `Build() (yui.Node, error)` Builds the widget node for the layout tree.
+
+Callbacks:
+- `move func(cardID, columnID string) error`
+
+Example: [examples/business/kanban-board/main.go](../examples/business/kanban-board/main.go)
