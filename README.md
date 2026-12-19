@@ -41,6 +41,8 @@ The script builds for the host with CGO disabled and applies the pinned close-ve
 
 ## Window appearance
 
+See [Window appearance and accessibility](docs/codex-native-look-and-feel-modernization.md) for color and sizing examples, and [Multi-step forms and review lists](docs/goyui_delta_concept.md) for a form with fixed navigation and scrollable content.
+
 The default window profile is Fluent. Opt in to Windows system appearance and compact spacing with:
 
 ```go

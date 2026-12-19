@@ -1,34 +1,66 @@
-# GoYUI — Native Look & Feel Modernization
+# Window appearance and accessibility
 
-## Remaining work
+GoYUI uses Fluent by default. Choose `System` to follow Windows appearance preferences. On other platforms, `System` uses Fluent. You can compare profiles, color modes, and spacing in [GoYUI Studio](../examples/showcase/README.md).
 
-Windows 11 is the first visual reference. The [backend report](backend-capabilities.md), [native catalog](../README.md#widget-extensions), and [Studio](../examples/showcase/README.md) describe the implemented profiles, controls, and fallback paths.
+## Choose a profile
 
-Keep the public Fluent API, registry, bindings, jobs, widget metadata, and external extension contracts source-compatible. Keep GoYUI pure Go with CGO disabled. Use GoGPU's layout, painting, and event facilities and the pinned compatible backend. New tests require an explicit request. Report observed checks and unresolved gaps.
+This example uses the `yui` import from the [quickstart](../README.md#fluent-go-quickstart).
 
-### Windows preferences and typography
+```go
+options := yui.AppearanceOptions{
+	Profile: yui.System,
+	Mode:    yui.SystemMode,
+	Density: yui.Comfortable,
+}
 
-- Verify Windows preference notifications while the window stays focused, including system changes outside the watched registry areas. Verify per-monitor DPI transitions through GoGPU.
-- Verify Segoe UI Variable, installed font fallback, and shaping on Windows systems that provide those fonts. Extend system font roles to the remaining control labels and editing paths when GoGPU can measure, draw, and position carets with the same font. Verify Windows accessibility text scaling independently of monitor DPI.
-- Review Windows high-contrast variants across all widget states. Use 4.5:1 for normal text and 3:1 for relevant non-text controls as practical targets. Verify reduced motion beyond the progress spinner, including collapsible transitions.
+window := yui.Window("Preferences").Appearance(options).
+	Padding(16).Gap(12).Children(
+		yui.Text("Preferences").Size(22).Bold(),
+		yui.TextField("Display name").Bind(yui.NewValue("")),
+	)
+```
 
-### Controls and backend gaps
+| To change | Use |
+|---|---|
+| Visual style | Set `Profile` to `System`, `Windows11`, `Fluent`, `Material`, `Cupertino`, or `DevTools`. An explicit `Window.Theme` takes precedence over `Profile`. |
+| Light or dark mode | Choose `LightMode` or `DarkMode`. On Windows, `SystemMode` follows the application color preference. |
+| Accent | Set `Accent` to an RGB value such as `0x1D5FA8`. Leave it at zero to use the system accent with `System`, or set `SystemAccent: true` to request it with another profile. |
+| Windows 11 spacing | Choose `Compact`, `Standard`, or `Comfortable`. Density affects buttons, fields, dropdown triggers, and panels. Explicit row heights remain under your control. |
 
-- Audit GoGPU's IME composition and single-line read-only input capabilities. Preserve selection, copy, validation, and keyboard focus while extending supported states. Review the error layout and keyboard focus for typed fields, including at high text scale.
-- Review checkbox and radio indicator sizing, dropdown popup rows, slider and scrollbar hit targets, and dialog placement against Windows references. Verify popup clipping near each window edge, keyboard selection, default and cancel actions, and focus restoration. Prefer backend metrics or thin adapters where the backend supports them.
-- Verify Explorer drag and drop with high-DPI coordinates. Review picker focus restoration and cancellation with a prior nonempty path.
-- Replace or refine the documented shared-painter fallbacks in list, tree, table, collapsible, docking, popover and chart paths where backend extension points allow. Review data view density and sort affordances, splitter resize hit zones, and menu shortcuts. Keep caller-provided item dimensions and content geometry authoritative.
-- Extend the shared semantic roles for elevation and icons where painters can consume them. Document how invalid, focused, disabled, and selected states combine across profiles.
-- Map accessibility and platform limitations for each registered widget, including real screen-reader announcements. The [native catalog](../README.md#widget-extensions) provides the registry IDs and initial appearance coverage. Record upstream candidates and externally verified limitations without changing upstream repositories.
+To change a running window, update your copy of `options` and call `app.UseAppearance(options)` on the UI thread. Handle the returned error. Existing bindings stay connected. Use `app.Appearance()` to read the active colors, sizes, and accessibility preferences.
 
-### Studio and acceptance
+## Customize colors and sizes
 
-- Complete the interactive state examples for supported controls. Review normal, hover, pressed, keyboard focus, disabled, selected, invalid, and read-only states where available. Record review results by registry ID for all P1 widgets or identify what prevented verification.
-- Complete the Windows screenshot matrix at 100%, 125%, 150%, and 200% DPI in light and dark with standard and compact densities. Include narrow windows, long German and English labels, high contrast, and enlarged text. Record the platform, backend, resolved font, and scale. Compare geometry, focus, clipping, and alignment with the [Windows design guidelines](https://learn.microsoft.com/en-us/windows/apps/design/) and [WinUI Gallery](https://github.com/microsoft/WinUI-Gallery).
-- Exercise focused editing and caret selection across appearance changes, viewport scroll preservation, repeated profile switches during a running job, and subscription cleanup. Verify dropdown and app-modal cancellation and keyboard navigation across the remaining controls.
-- Review captures from the [Studio capture workflow](../examples/showcase/README.md#build-and-run) before storing a reference set.
-- Document any proposed migration before changing the default profile to System.
+Set `options.Styles` before passing the options to the window. Define foreground and background colors together so that text stays readable. This example changes the light palette and uses the profile’s dark palette.
 
-### Later profiles
+```go
+options.Styles = yui.StyleOverrides{
+	Light: yui.StyleColors{
+		Primary: yui.ColorPair{
+			Foreground: yui.RGB(0xFFFFFF),
+			Background: yui.RGB(0x1D5FA8),
+		},
+		Tint:   yui.RGB(0xDCEAF7),
+		Helper: yui.RGB(0x526174),
+	},
+	Metrics: yui.StyleMetrics{
+		BodySize:       15,
+		ProgressHeight: 8,
+		ProgressRadius: 4,
+		Field: yui.FieldStyle{
+			Height: 40, Radius: 8, LabelSize: 14, BoldLabel: true,
+		},
+	},
+}
+```
 
-After Windows acceptance, develop a macOS desktop profile based on the [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) and an Adwaita-based Linux profile using the [GNOME Human Interface Guidelines](https://developer.gnome.org/hig/). Document Wayland, X11, and native dialog capability gaps. Consider dvsplit only as a separate repository change with authorization.
+Use `Dark` for separate dark-mode colors. Transparent colors inherit the profile. Sizes use logical pixels. Use `Text("Details").Muted()` for secondary text and `Text("Drop a file here").Helper()` on an `AccentTint` surface.
+
+## Keep the interface readable
+
+- Use regular text for body copy and `Bold()` for emphasis. On Windows, regular text can use Segoe UI Variable or Segoe UI. Font availability and control type can affect text width, so allow room for longer labels.
+- Windows high contrast takes precedence over custom colors. Include a text label for each status so users can distinguish states without relying on color.
+- Read `app.Appearance().ReducedMotion` before adding animation. Keep a static progress value or status available.
+- Try the smallest supported window with larger text and keyboard navigation. Keep focused controls visible and put long content in a scrollable area.
+
+See [Multi-step forms and review lists](goyui_delta_concept.md) for a layout that keeps actions visible while the form scrolls.
