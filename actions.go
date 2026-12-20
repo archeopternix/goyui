@@ -4,6 +4,8 @@ import (
 	"image"
 	"image/color"
 	"sort"
+	"sync/atomic"
+	"time"
 	"unicode/utf8"
 
 	"github.com/gogpu/ui/a11y"
@@ -83,6 +85,8 @@ func (i *iconImage) draw(c widget.Canvas, center geometry.Point, size float32, i
 }
 
 type actionView struct {
+	externalTip bool
+	selected    ReadonlyValue[bool]
 	controlPainter
 	style       ButtonStyle
 	size        button.Size
@@ -121,7 +125,7 @@ func (a *styledAction) AccessibilityHint() string           { return "" }
 func (a *styledAction) AccessibilityValue() string          { return "" }
 func (a *styledAction) AccessibilityActions() []a11y.Action { return []a11y.Action{a11y.ActionClick} }
 func (a *styledAction) AccessibilityState() a11y.State {
-	return a11y.State{Disabled: !a.IsFocusable(), Focused: a.IsFocused()}
+	return a11y.State{Disabled: !a.IsFocusable(), Focused: a.IsFocused(), Selected: a.view.selected != nil && a.view.selected.Get()}
 }
 
 func (a *styledAction) Layout(ctx widget.Context, c geometry.Constraints) geometry.Size {
@@ -167,7 +171,7 @@ type actionContext struct {
 
 func (c actionContext) RequestFocus(widget.Widget) { c.Context.RequestFocus(c.target) }
 func (a *styledAction) Event(ctx widget.Context, e event.Event) bool {
-	if a.view.style.IconOnly {
+	if a.view.style.IconOnly && !a.view.externalTip {
 		a.view.tip.text = a.label()
 	}
 	a.view.tip.event(ctx, e, a.ScreenBounds())
@@ -184,12 +188,15 @@ func (a *styledAction) GestureHitTest(pos geometry.Point) []gesture.Recognizer {
 func (a *styledAction) Unmount() { a.view.tip.close(); a.Widget.Unmount() }
 
 type hoverTip struct {
-	text  string
-	popup *labelTip
+	options TooltipOptions
+	text    string
+	popup   *labelTip
 }
 
 // A text tooltip must remain readable even when the path is wider than the window.
 type labelTip struct {
+	timer *time.Timer
+	ready atomic.Bool
 	*primitives.TextWidget
 	owner   *hoverTip
 	manager widget.OverlayManager
@@ -203,10 +210,19 @@ func (t *hoverTip) event(ctx widget.Context, e event.Event, b geometry.Rect) {
 	}
 	switch m.MouseType {
 	case event.MouseEnter:
+		if t.options.Text != nil {
+			t.text = t.options.Text.Get()
+		}
 		if t.text == "" || t.popup != nil || ctx.OverlayManager() == nil {
 			return
 		}
-		tip := &labelTip{primitives.Text(t.text), t, ctx.OverlayManager(), b}
+		tip := &labelTip{TextWidget: primitives.Text(t.text), owner: t, manager: ctx.OverlayManager(), anchor: b}
+		if t.options.Text != nil {
+			tip.ContentSignal(t.options.Text)
+		}
+		if scheduler := ctx.Scheduler(); scheduler != nil && t.options.Delay > 0 {
+			tip.timer = time.AfterFunc(t.options.Delay, func() { tip.ready.Store(true); scheduler.MarkDirty(tip) })
+		}
 		t.popup = tip
 		tip.manager.PushOverlay(tip, t.close)
 	case event.MouseLeave:
@@ -220,6 +236,9 @@ func (t *hoverTip) event(ctx widget.Context, e event.Event, b geometry.Rect) {
 
 func (t *hoverTip) close() {
 	if p := t.popup; p != nil {
+		if p.timer != nil {
+			p.timer.Stop()
+		}
 		t.popup = nil
 		p.manager.RemoveOverlay(p)
 	}
@@ -238,6 +257,9 @@ func (p *labelTip) Event(_ widget.Context, e event.Event) bool {
 }
 
 func (p *labelTip) Draw(ctx widget.Context, c widget.Canvas) {
+	if p.timer != nil && !p.ready.Load() || p.Content() == "" {
+		return
+	}
 	window := ctx.WindowSize()
 	limit := max(1, window.Width-36)
 	f := widget.TextStyle{FontSize: 13, Color: widget.ColorWhite}
@@ -252,7 +274,7 @@ func (p *labelTip) Draw(ctx widget.Context, c widget.Canvas) {
 		width = max(width, measureLabel(c, line, f))
 	}
 	size := geometry.Sz(width+16, float32(len(lines))*18+10)
-	pos := popover.CalculatePosition(popover.Bottom, p.anchor, size, window, 4)
+	pos := popover.CalculatePosition(p.owner.options.placement(), p.anchor, size, window, 4)
 	b := geometry.FromPointSize(pos, size)
 	p.SetBounds(b)
 	c.DrawRoundRect(b, widget.ColorBlack, 5)
@@ -317,6 +339,13 @@ func drawLabel(c widget.Canvas, s string, b geometry.Rect, f widget.TextStyle) {
 }
 
 func (v *actionView) PaintButton(c widget.Canvas, s button.PaintState) {
+	if v.selected != nil {
+		if v.selected.Get() {
+			s.Variant = button.Filled
+		} else if s.Variant == button.Filled {
+			s.Variant = button.Outlined
+		}
+	}
 	if v.custom != nil {
 		v.custom(c, s)
 		return

@@ -182,6 +182,7 @@ func applyWindowsColors(c *fluent.ColorScheme, p systemPreferences) {
 
 // WindowBuilder configures the application's native window and root column.
 type WindowBuilder struct {
+	shortcuts           []Shortcut
 	title               string
 	width, height       int
 	minWidth, minHeight int
@@ -289,6 +290,7 @@ func (a *App) RunWindow(w *WindowBuilder) error {
 		return fmt.Errorf("build window %q: %w", w.title, err)
 	}
 	a.appearance, a.preferences = options, preferences
+	a.keys.bindings = append(a.keys.bindings, w.shortcuts...)
 	palette := p.fixed.palette
 	if host := a.host.Load(); host != nil {
 		host.SetTitle(w.title)

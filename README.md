@@ -69,6 +69,15 @@ Choose a text or Markdown file and an output directory. You can also drop the in
 
 Applications can build this workflow with `FilePicker`, `DirectoryPicker`, `NewJob`, `JobActions`, `JobProgress`, and `LogViewer`. Native picker calls are enabled on Windows and macOS. The example uses simulated work and leaves the chosen output directory untouched.
 
+## Desktop interaction and image comparison
+
+Run `go run ./examples/interaction` for a [standalone example](examples/interaction/main.go). Drag the divider or either image, zoom with the wheel, and hold Space to hide the second layer. Press F to fit the image.
+
+- Register `Shortcut` values through `WithShortcuts`, `App.BindShortcuts` or `WindowBuilder.Shortcuts`. Later matches win. A held key fires once and releases on key-up or window blur. Text fields keep their shortcuts unless a binding sets `InTextFields`.
+- Use `Button(...).Selected(signal)` for externally controlled selection or `.Toggle(value)` to flip a value before the click callback. Icon-only buttons retain their accessible label. Wrap a component in `Tooltip(child, label, TooltipOptions{...})` for delayed, positioned or observable help.
+- Pass immutable image signals to `media.ImageViewport`. Publish replacement buffers on the UI thread. Share `ViewportState` for synchronized navigation. Zero zoom fits and zoom 1 maps one source pixel to one logical pixel. Picking and hovering report primary image coordinates, including its bounds origin. Comparison stretches the second image to the same extent. Divider changes reuse the two scaled buffers.
+- Use `SliderWithOptions` for graded tracks and gesture callbacks. Shift reduces the step, Alt-click applies the configured reset value, and Escape restores the value at drag start. Wheel edits are opt-in. Use `OnChange` for live previews and `OnEnd` for commits. Cancellation restores the signal and calls `OnCancel`.
+
 ## Widget extensions
 
 The [extensions example](examples/extensions) registers a composite and a native GoGPU-backed widget from a separate package. Export the application's catalog or render a widget's Markdown reference from the same registered descriptors.

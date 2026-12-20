@@ -27,6 +27,7 @@ func NewValue[T any](initial T) Value[T] { return state.NewSignal(initial) }
 
 // App owns a native desktop window and dispatches work to its UI thread.
 type App struct {
+	keys                shortcutSet
 	host                atomic.Pointer[gogpu.App]
 	ui                  *app.App
 	dispatchMu          sync.Mutex
@@ -158,6 +159,7 @@ func (a *App) init(config gogpu.Config, palette *theme.Theme) *gogpu.App {
 	host := gogpu.NewApp(config)
 	source := host.EventSource()
 	events := appearanceEvents{
+		owner:              a,
 		EventSource:        source,
 		PointerEventSource: source.(gpucontext.PointerEventSource),
 		ScrollEventSource:  source.(gpucontext.ScrollEventSource),
@@ -188,6 +190,7 @@ func (a *App) init(config gogpu.Config, palette *theme.Theme) *gogpu.App {
 
 // Keep GoGPU/UI's focus handler and its detailed pointer and scroll events.
 type appearanceEvents struct {
+	owner *App
 	gpucontext.EventSource
 	gpucontext.PointerEventSource
 	gpucontext.ScrollEventSource
@@ -196,9 +199,18 @@ type appearanceEvents struct {
 
 func (e appearanceEvents) OnFocus(fn func(bool)) {
 	e.EventSource.OnFocus(func(focused bool) {
+		// The native window synthesizes pointer releases before FocusLost.
+		// Cancel an unfinished edit before that release could commit it.
+		if !focused && e.owner.ui != nil {
+			if slider, ok := e.owner.ui.Window().Context().FocusedWidget().(*adjustableSlider); ok {
+				slider.finish(true)
+			}
+		}
 		fn(focused)
 		if focused {
 			e.onFocus()
+		} else {
+			e.owner.keys.reset()
 		}
 	})
 }
@@ -325,6 +337,7 @@ func (a *App) Run() error {
 		return errors.New("application can only run once")
 	}
 	defer a.stopDispatch()
+	defer a.keys.reset()
 	host := a.backend()
 	a.syncAppearanceWatch()
 	defer a.cancelAppearanceWatch()
